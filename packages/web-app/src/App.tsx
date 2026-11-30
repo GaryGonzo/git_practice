@@ -31,6 +31,7 @@ const SwingTempoScreen = lazy(() => import("./pages/app/SwingTempoScreen").then(
 const AlignmentCheckerScreen = lazy(() => import("./pages/app/AlignmentCheckerScreen").then((m) => ({ default: m.AlignmentCheckerScreen })));
 const GappingScreen = lazy(() => import("./pages/app/GappingScreen").then((m) => ({ default: m.GappingScreen })));
 const AdminScreen = lazy(() => import("./pages/app/AdminScreen").then((m) => ({ default: m.AdminScreen })));
+const FitMealsScreen = lazy(() => import("./pages/app/FitMealsScreen").then((m) => ({ default: m.FitMealsScreen })));
 const FitScreen = lazy(() => import("./pages/app/FitScreen").then((m) => ({ default: m.FitScreen })));
 const StudioAdminScreen = lazy(() => import("./pages/app/StudioAdminScreen").then((m) => ({ default: m.StudioAdminScreen })));
 const SignupScreen = lazy(() => import("./pages/auth/SignupScreen").then((m) => ({ default: m.SignupScreen })));
@@ -93,6 +94,14 @@ function App() {
           element={
             <RequireFitAccess>
               <FitScreen />
+            </RequireFitAccess>
+          }
+        />
+        <Route
+          path="fit/meals"
+          element={
+            <RequireFitAccess>
+              <FitMealsScreen />
             </RequireFitAccess>
           }
         />
