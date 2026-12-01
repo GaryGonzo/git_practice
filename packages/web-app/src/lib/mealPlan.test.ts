@@ -26,7 +26,13 @@ test("catalog: ids unique, servings sane, the asked-for foods are there", () => 
     assert.ok(f.serving > 0 && f.step > 0, f.id);
     assert.ok(f.protein >= 0 && f.carbs >= 0 && f.fat >= 0, f.id);
   }
-  for (const id of ["couscous", "orzo", "chicken-thigh-bone-in", "chicken-thigh-boneless"]) assert.ok(ids.has(id), id);
+  for (const id of [
+    "couscous",
+    "orzo",
+    "chicken-thigh-bone-in",
+    "chicken-thigh-boneless",
+  ])
+    assert.ok(ids.has(id), id);
 });
 
 test("meal target: what's left after snacks, split three ways", () => {
@@ -34,22 +40,27 @@ test("meal target: what's left after snacks, split three ways", () => {
 });
 
 test("balance lands a steak-and-potato dinner near the target", () => {
-  const meal: Meal = { protein: { id: "sirloin", amount: 8 }, carb: { id: "potato", amount: 1 }, fat: { id: "butter", amount: 1 }, extras: [] };
+  const meal: Meal = {
+    protein: [{ id: "sirloin", amount: 8 }],
+    carb: [{ id: "potato", amount: 1 }],
+    fat: [{ id: "butter", amount: 1 }],
+    extras: [],
+  };
   const b = balanceMeal(meal, target, foods);
   const m = mealMacros(b, foods);
   assert.ok(Math.abs(m.protein - target.protein) <= 6, `protein ${m.protein}`);
   assert.ok(Math.abs(m.carbs - target.carbs) <= 10, `carbs ${m.carbs}`);
   assert.ok(Math.abs(m.fat - target.fat) <= 6, `fat ${m.fat}`);
   // portions land on each food's step
-  assert.equal(b.protein!.amount % 0.5, 0);
-  assert.equal(b.carb!.amount % 0.5, 0);
+  assert.equal(b.protein[0].amount % 0.5, 0);
+  assert.equal(b.carb[0].amount % 0.5, 0);
 });
 
 test("balance keeps extras and counts them", () => {
   const meal: Meal = {
-    protein: { id: "ground-beef-90", amount: 6 },
-    carb: { id: "white-rice", amount: 0.75 },
-    fat: { id: "avocado", amount: 0.25 },
+    protein: [{ id: "ground-beef-90", amount: 6 }],
+    carb: [{ id: "white-rice", amount: 0.75 }],
+    fat: [{ id: "avocado", amount: 0.25 }],
     extras: [{ id: "cheddar", amount: 1 }],
   };
   const b = balanceMeal(meal, target, foods);
@@ -73,25 +84,91 @@ test("grocery list follows the picks; dinner proteins for two", () => {
   const week = defaultWeek();
   const one = groceryList(week, foods, false);
   const two = groceryList(week, foods, true);
-  const lb = (list: typeof one, key: string) => parseFloat(list.find((l) => l.key === key)!.amount);
+  const lb = (list: typeof one, key: string) =>
+    parseFloat(list.find((l) => l.key === key)!.amount);
   assert.ok(lb(two, "sirloin") > lb(one, "sirloin"));
   assert.match(one.find((l) => l.key === "eggs")!.amount, /dozen/);
   assert.match(one.find((l) => l.key === "white-rice")!.amount, /cups dry/);
 });
 
 test("prep follows the lunches", () => {
-  const text = prepSteps(defaultWeek(), foods).map((s) => s.text).join("\n");
+  const text = prepSteps(defaultWeek(), foods)
+    .map((s) => s.text)
+    .join("\n");
   assert.match(text, /ground beef 90\/10 for lunches/);
   assert.match(text, /Pack 5 lunch containers/);
   assert.match(text, /Bake \d+ potato/);
 });
 
 test("old option-id plans and junk fall back to defaults", () => {
-  const w = normalizeWeek([{ breakfast: "b-eggs-toast", lunch: { protein: { id: "nope" }, extras: [] } }], foods);
+  const w = normalizeWeek(
+    [
+      {
+        breakfast: "b-eggs-toast",
+        lunch: { protein: { id: "nope" }, extras: [] },
+      },
+    ],
+    foods,
+  );
   assert.equal(w.length, 7);
-  assert.equal(w[0].breakfast.protein?.id, "eggs");
-  assert.equal(w[0].lunch.protein, null);
+  assert.equal(w[0].breakfast.protein[0]?.id, "eggs");
+  assert.deepEqual(w[0].lunch.protein, []);
   assert.equal(normalizeWeek(null, foods).length, 7);
+});
+
+test("balance sizes every item when a group has several", () => {
+  const meal: Meal = {
+    protein: [
+      { id: "eggs", amount: 3 },
+      { id: "bacon", amount: 3 },
+    ],
+    carb: [
+      { id: "sourdough", amount: 1 },
+      { id: "berries", amount: 1 },
+    ],
+    fat: [],
+    extras: [{ id: "coffee-half-half", amount: 1 }],
+  };
+  const b = balanceMeal(meal, target, foods);
+  assert.equal(b.protein.length, 2);
+  assert.equal(b.carb.length, 2);
+  for (const it of [...b.protein, ...b.carb]) assert.ok(it.amount > 0, it.id);
+  const m = mealMacros(b, foods);
+  assert.ok(Math.abs(m.protein - target.protein) <= 10, `protein ${m.protein}`);
+  assert.ok(
+    Math.abs(m.calories - target.calories) <= 120,
+    `calories ${m.calories}`,
+  );
+});
+
+test("older one-item saves still load; lists keep every pick", () => {
+  const w = normalizeWeek(
+    [
+      {
+        breakfast: {
+          protein: { id: "eggs", amount: 4 },
+          carb: null,
+          fat: null,
+          extras: [],
+        },
+        lunch: {
+          protein: [
+            { id: "sirloin", amount: 6 },
+            { id: "shrimp", amount: 3 },
+          ],
+          carb: [],
+          fat: [],
+          extras: [],
+        },
+      },
+    ],
+    foods,
+  );
+  assert.deepEqual(w[0].breakfast.protein, [{ id: "eggs", amount: 4 }]);
+  assert.deepEqual(
+    w[0].lunch.protein.map((p) => p.id),
+    ["sirloin", "shrimp"],
+  );
 });
 
 test("amounts read naturally", () => {
