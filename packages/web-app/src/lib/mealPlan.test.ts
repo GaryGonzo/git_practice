@@ -26,13 +26,7 @@ test("catalog: ids unique, servings sane, the asked-for foods are there", () => 
     assert.ok(f.serving > 0 && f.step > 0, f.id);
     assert.ok(f.protein >= 0 && f.carbs >= 0 && f.fat >= 0, f.id);
   }
-  for (const id of [
-    "couscous",
-    "orzo",
-    "chicken-thigh-bone-in",
-    "chicken-thigh-boneless",
-  ])
-    assert.ok(ids.has(id), id);
+  for (const id of ["couscous", "orzo", "chicken-thigh-bone-in", "chicken-thigh-boneless"]) assert.ok(ids.has(id), id);
 });
 
 test("meal target: what's left after snacks, split three ways", () => {
@@ -84,8 +78,7 @@ test("grocery list follows the picks; dinner proteins for two", () => {
   const week = defaultWeek();
   const one = groceryList(week, foods, false);
   const two = groceryList(week, foods, true);
-  const lb = (list: typeof one, key: string) =>
-    parseFloat(list.find((l) => l.key === key)!.amount);
+  const lb = (list: typeof one, key: string) => parseFloat(list.find((l) => l.key === key)!.amount);
   assert.ok(lb(two, "sirloin") > lb(one, "sirloin"));
   assert.match(one.find((l) => l.key === "eggs")!.amount, /dozen/);
   assert.match(one.find((l) => l.key === "white-rice")!.amount, /cups dry/);
@@ -95,7 +88,7 @@ test("prep follows the lunches", () => {
   const text = prepSteps(defaultWeek(), foods)
     .map((s) => s.text)
     .join("\n");
-  assert.match(text, /ground beef 90\/10 for lunches/);
+  assert.match(text, /ground beef 93\/7 for lunches/);
   assert.match(text, /Pack 5 lunch containers/);
   assert.match(text, /Bake \d+ potato/);
 });
@@ -135,10 +128,7 @@ test("balance sizes every item when a group has several", () => {
   for (const it of [...b.protein, ...b.carb]) assert.ok(it.amount > 0, it.id);
   const m = mealMacros(b, foods);
   assert.ok(Math.abs(m.protein - target.protein) <= 10, `protein ${m.protein}`);
-  assert.ok(
-    Math.abs(m.calories - target.calories) <= 120,
-    `calories ${m.calories}`,
-  );
+  assert.ok(Math.abs(m.calories - target.calories) <= 120, `calories ${m.calories}`);
 });
 
 test("older one-item saves still load; lists keep every pick", () => {
