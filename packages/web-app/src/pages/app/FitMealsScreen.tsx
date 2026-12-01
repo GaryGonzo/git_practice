@@ -763,7 +763,7 @@ export function FitMealsScreen() {
 
   return (
     <div className="mx-auto max-w-md px-4 pb-28">
-      <PageHeader kicker="Golfable Fit" title="Meals" sub="Pick a protein, a carb and a fat. Balance does the portions." />
+      <PageHeader kicker="Golfable Fuel" title="Fuel" sub="Pick a protein, a carb and a fat. Balance does the portions." />
 
       <div className="mt-4 flex items-center justify-between rounded-2xl bg-white px-2 py-2 ring-1 ring-black/[0.06]">
         <button
