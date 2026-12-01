@@ -31,7 +31,7 @@ function golfNav(hasFit: boolean): NavItem[] {
 
 const FIT_NAV: NavItem[] = [
   { to: "/app/fit", label: "Workout", end: true, icon: DumbbellIcon },
-  { to: "/app/fit/meals", label: "Meals", end: false, icon: MealsIcon },
+  { to: "/app/fit/meals", label: "Fuel", end: false, icon: MealsIcon },
   { to: "/app/golf", label: "Golfable", end: false, icon: SwitchIcon },
 ];
 
