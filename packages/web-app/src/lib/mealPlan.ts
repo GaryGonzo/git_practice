@@ -1,323 +1,466 @@
 // Golfable Fit: Build your week (meals).
 //
-// Gary's eating plan, as data: animal-based, protein first, one carb per
-// meal, no seed oils. Each meal slot has a short list of options; a week is
-// 7 days x breakfast/lunch/dinner picks. The grocery list and the Sunday
-// prep list are worked out from the picks, so changing Tuesday's dinner
-// changes what's on the list.
+// A meal is a protein, a carb and a fat (each optional), plus any extras
+// (salsa, coffee with half and half, pickles...). Every food has a
+// recommended serving with rough macros; "Balance" picks the portions of
+// the protein, carb and fat that land the meal closest to its share of the
+// day's macro targets. Extras keep their amounts and count toward totals.
 //
-// Numbers are rounded estimates (calories, grams of protein) -- good enough
-// to see whether a day is short on protein, not for logging.
-// Dinner proteins are bought for two (Gary + his wife); her sides aren't
-// on the list -- she shops those herself.
+// The grocery list and Sunday prep are worked out from the week's picks.
+// Dinner proteins can be bought for two (Gary + his wife; her sides are hers).
+// Numbers are estimates -- good for planning, not lab-grade logging.
 
 export type MealSlot = "breakfast" | "lunch" | "dinner";
 export const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner"];
 export const SLOT_LABEL: Record<MealSlot, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
 
-export type GrocerySection = "meat" | "dairy" | "produce" | "bakery";
-export const SECTION_ORDER: GrocerySection[] = ["meat", "dairy", "produce", "bakery"];
+export type FoodCat = "protein" | "carb" | "fat" | "extra";
+export const CAT_LABEL: Record<FoodCat, string> = { protein: "Protein", carb: "Carb", fat: "Fat", extra: "Extras" };
+
+export type GrocerySection = "meat" | "dairy" | "produce" | "pantry";
+export const SECTION_ORDER: GrocerySection[] = ["meat", "dairy", "produce", "pantry"];
 export const SECTION_LABEL: Record<GrocerySection, string> = {
   meat: "Meat and fish",
   dairy: "Dairy and eggs",
   produce: "Produce",
-  bakery: "Bakery and pantry",
+  pantry: "Bakery and pantry",
 };
 
-/** How an amount is bought: a raw amount rolls up into packs ("2 dozen"). */
-interface Item {
-  name: string;
-  section: GrocerySection;
-  /** Base unit the meals use. */
-  unit: "lb" | "count" | "cup" | "oz" | "slice";
-  /** Optional pack to round up into, e.g. 12 eggs = 1 dozen. */
-  pack?: { size: number; singular: string; plural: string };
-}
-
-export const ITEMS = {
-  eggs: { name: "Eggs", section: "dairy", unit: "count", pack: { size: 12, singular: "dozen", plural: "dozen" } },
-  yogurt: { name: "Whole-milk Greek yogurt", section: "dairy", unit: "cup", pack: { size: 4, singular: "large tub", plural: "large tubs" } },
-  cottage: { name: "Cottage cheese", section: "dairy", unit: "cup", pack: { size: 2, singular: "tub", plural: "tubs" } },
-  milk: { name: "Whole milk", section: "dairy", unit: "cup", pack: { size: 8, singular: "half gallon", plural: "half gallons" } },
-  halfAndHalf: { name: "Half and half", section: "dairy", unit: "cup", pack: { size: 4, singular: "quart", plural: "quarts" } },
-  shreddedCheese: { name: "Shredded cheddar or Monterey Jack", section: "dairy", unit: "oz", pack: { size: 8, singular: "8-oz bag", plural: "8-oz bags" } },
-  cheeseSlices: { name: "Sliced cheese", section: "dairy", unit: "slice", pack: { size: 12, singular: "pack", plural: "packs" } },
-  groundBeefLean: { name: "Ground beef 90/10", section: "meat", unit: "lb" },
-  groundBeef: { name: "Ground beef 85/15", section: "meat", unit: "lb" },
-  steak: { name: "Steak (sirloin, strip or flank)", section: "meat", unit: "lb" },
-  chickenThighs: { name: "Boneless chicken thighs", section: "meat", unit: "lb" },
-  salmon: { name: "Salmon", section: "meat", unit: "lb" },
-  porkChops: { name: "Bone-in pork chops", section: "meat", unit: "count" },
-  wholeChicken: { name: "Whole chicken (4-5 lb)", section: "meat", unit: "count" },
-  potatoes: { name: "Potatoes", section: "produce", unit: "count" },
-  avocado: { name: "Avocados", section: "produce", unit: "count" },
-  berries: { name: "Berries", section: "produce", unit: "cup", pack: { size: 2, singular: "container", plural: "containers" } },
-  bananas: { name: "Bananas", section: "produce", unit: "count" },
-  fruit: { name: "Oranges or apples", section: "produce", unit: "count" },
-  sourdough: { name: "Sourdough loaf (flour, water, salt)", section: "bakery", unit: "slice", pack: { size: 14, singular: "loaf", plural: "loaves" } },
-} satisfies Record<string, Item>;
-
-export type ItemKey = keyof typeof ITEMS;
-
-export interface MealOption {
+export interface Food {
   id: string;
-  slot: MealSlot;
   name: string;
-  /** What's on the plate, short. */
-  detail: string;
-  calories: number;
+  cat: FoodCat;
+  /** Unit the portion is measured in ("oz", "cup", "egg", "medium"). */
+  unit: string;
+  /** Plural of unit when it differs ("cups", "eggs"). */
+  units?: string;
+  /** Recommended serving, in units. Macros below are per serving. */
+  serving: number;
+  /** Smallest sensible change, in units. */
+  step: number;
   protein: number;
-  /** Groceries for one serving (dinner proteins already cover two people). */
-  groceries: Partial<Record<ItemKey, number>>;
-  /** Raw protein cooked ahead on Sunday (lunch fillings), in lb. */
-  prepCook?: "groundBeefLean" | "chickenThighs" | "steak";
-  /** Cups of cooked rice (prepped on Sunday). */
-  riceCups?: number;
-  /** Hard-boiled eggs from Sunday's batch. */
-  hardBoiled?: number;
-  /** A potato on the side (baked on Sunday, reheated). */
-  potato?: boolean;
-  tip?: string;
+  carbs: number;
+  fat: number;
+  /** "cooked weight", "dry", etc. */
+  note?: string;
+  section?: GrocerySection;
+  /** How it's bought: amount bought = units eaten x per, rounded up to `round`. */
+  buy?: { per: number; unit: string; round: number };
+  custom?: boolean;
 }
 
-// Coffee with 2 tbsp half and half is in every breakfast's numbers.
-export const MEAL_OPTIONS: MealOption[] = [
-  // ---------------- Breakfast ----------------
-  {
-    id: "b-eggs-toast",
-    slot: "breakfast",
-    name: "Eggs and sourdough",
-    detail: "4 eggs scrambled in butter, 1 slice sourdough, glass of milk",
-    calories: 650,
-    protein: 36,
-    groceries: { eggs: 4, sourdough: 1, milk: 1, halfAndHalf: 0.125 },
-  },
-  {
-    id: "b-eggs-fruit",
-    slot: "breakfast",
-    name: "Eggs and fruit",
-    detail: "4 eggs any style, a piece of fruit, glass of milk",
-    calories: 600,
-    protein: 33,
-    groceries: { eggs: 4, fruit: 1, milk: 1, halfAndHalf: 0.125 },
-  },
-  {
-    id: "b-yogurt-bowl",
-    slot: "breakfast",
-    name: "Yogurt bowl",
-    detail: "1½ cups Greek yogurt, berries, 1 tbsp honey",
-    calories: 500,
-    protein: 30,
-    groceries: { yogurt: 1.5, berries: 1, halfAndHalf: 0.125 },
-  },
-  {
-    id: "b-busy",
-    slot: "breakfast",
-    name: "Busy morning",
-    detail: "3 hard-boiled eggs, 1 cup Greek yogurt, a banana",
-    calories: 575,
-    protein: 38,
-    groceries: { eggs: 3, yogurt: 1, bananas: 1, halfAndHalf: 0.125 },
-    hardBoiled: 3,
-  },
-  {
-    id: "b-cottage",
-    slot: "breakfast",
-    name: "Cottage cheese plate",
-    detail: "1 cup cottage cheese, fruit, 2 hard-boiled eggs",
-    calories: 490,
-    protein: 37,
-    groceries: { cottage: 1, eggs: 2, fruit: 1, halfAndHalf: 0.125 },
-    hardBoiled: 2,
-  },
-  // ---------------- Lunch ----------------
-  {
-    id: "l-beef-bowl",
-    slot: "lunch",
-    name: "Beef bowl",
-    detail: "6 oz seasoned ground beef, ½ cup rice, salsa, ¼ avocado, cheese",
-    calories: 650,
-    protein: 53,
-    groceries: { groundBeefLean: 0.5, avocado: 0.25, shreddedCheese: 1 },
-    prepCook: "groundBeefLean",
-    riceCups: 0.5,
-  },
-  {
-    id: "l-chicken-bowl",
-    slot: "lunch",
-    name: "Chicken bowl",
-    detail: "6 oz shredded chicken thigh, ½ cup rice, salsa, ¼ avocado, cheese",
-    calories: 580,
-    protein: 51,
-    groceries: { chickenThighs: 0.5, avocado: 0.25, shreddedCheese: 1 },
-    prepCook: "chickenThighs",
-    riceCups: 0.5,
-  },
-  {
-    id: "l-steak-bowl",
-    slot: "lunch",
-    name: "Steak bowl",
-    detail: "6 oz sliced steak, ½ cup rice, salsa, ¼ avocado, cheese",
-    calories: 620,
-    protein: 57,
-    groceries: { steak: 0.5, avocado: 0.25, shreddedCheese: 1 },
-    prepCook: "steak",
-    riceCups: 0.5,
-  },
-  {
-    id: "l-leftovers",
-    slot: "lunch",
-    name: "Leftovers",
-    detail: "Last night's protein and potato",
-    calories: 650,
-    protein: 50,
-    groceries: {},
-    tip: "Cook a little extra protein the night before.",
-  },
-  {
-    id: "l-out",
-    slot: "lunch",
-    name: "Eat out",
-    detail: "A protein with rice or potato",
-    calories: 800,
-    protein: 45,
-    groceries: {},
-    tip: "Burrito bowl, burger without the bun, steak plate. Skip anything fried.",
-  },
-  // ---------------- Dinner ----------------
-  {
-    id: "d-steak",
-    slot: "dinner",
-    name: "Steak",
-    detail: "8 oz steak, potato with butter, olives or cheese",
-    calories: 690,
-    protein: 66,
-    groceries: { steak: 1 },
-    potato: true,
-    tip: "Cast-iron sear, 4-5 min a side, rest 5 min. 15 min.",
-  },
-  {
-    id: "d-chicken-thighs",
-    slot: "dinner",
-    name: "Chicken thighs",
-    detail: "8 oz chicken thighs, potato with butter, olives or cheese",
-    calories: 655,
-    protein: 58,
-    groceries: { chickenThighs: 1.25 },
-    potato: true,
-    tip: "Sheet pan or air fryer at 425°F. 20-25 min.",
-  },
-  {
-    id: "d-salmon",
-    slot: "dinner",
-    name: "Salmon",
-    detail: "8 oz salmon, potato with butter, olives or cheese",
-    calories: 705,
-    protein: 56,
-    groceries: { salmon: 1 },
-    potato: true,
-    tip: "Oven at 400°F, skin down. 12-15 min.",
-  },
-  {
-    id: "d-burgers",
-    slot: "dinner",
-    name: "Burgers",
-    detail: "2 patties with cheese, no bun, potato, pickles",
-    calories: 755,
-    protein: 48,
-    groceries: { groundBeef: 1.25, cheeseSlices: 3 },
-    potato: true,
-    tip: "Pan or grill, 10 min. Hers gets the bun.",
-  },
-  {
-    id: "d-pork-chops",
-    slot: "dinner",
-    name: "Pork chops",
-    detail: "Bone-in pork chop, potato with butter, olives or cheese",
-    calories: 655,
-    protein: 62,
-    groceries: { porkChops: 3 },
-    potato: true,
-    tip: "Sear, then oven at 400°F. 15 min.",
-  },
-  {
-    id: "d-roast-chicken",
-    slot: "dinner",
-    name: "Roast chicken",
-    detail: "8 oz roast chicken, potato with butter, olives or cheese",
-    calories: 700,
-    protein: 62,
-    groceries: { wholeChicken: 1 },
-    potato: true,
-    tip: "425°F for about 75 min, hands-off. Leftovers cover a lunch or two.",
-  },
-  {
-    id: "d-out",
-    slot: "dinner",
-    name: "Eat out or flex",
-    detail: "A protein with potato or rice",
-    calories: 850,
-    protein: 50,
-    groceries: {},
-    tip: "Order the protein first. Skip fried sides.",
-  },
+// Cooked meat weighs about 3/4 of raw.
+const RAW_LB_PER_COOKED_OZ = 1 / 0.75 / 16;
+
+function f(
+  id: string,
+  name: string,
+  cat: FoodCat,
+  unit: string,
+  serving: number,
+  step: number,
+  protein: number,
+  carbs: number,
+  fat: number,
+  extra: Partial<Food> = {}
+): Food {
+  return { id, name, cat, unit, serving, step, protein, carbs, fat, ...extra };
+}
+
+const meat = (extra: Partial<Food> = {}): Partial<Food> => ({
+  note: "cooked weight",
+  section: "meat",
+  buy: { per: RAW_LB_PER_COOKED_OZ, unit: "lb", round: 0.25 },
+  ...extra,
+});
+
+export const FOODS: Food[] = [
+  // ---------------- Protein ----------------
+  f("ground-beef-90", "Ground beef 90/10", "protein", "oz", 6, 0.5, 44, 0, 20, meat()),
+  f("ground-beef-85", "Ground beef 85/15", "protein", "oz", 6, 0.5, 43, 0, 25, meat()),
+  f("ground-beef-80", "Ground beef 80/20", "protein", "oz", 6, 0.5, 43, 0, 30, meat()),
+  f("sirloin", "Sirloin steak", "protein", "oz", 8, 0.5, 64, 0, 18, meat()),
+  f("ny-strip", "NY strip steak", "protein", "oz", 8, 0.5, 60, 0, 26, meat()),
+  f("ribeye", "Ribeye steak", "protein", "oz", 8, 0.5, 54, 0, 48, meat()),
+  f("flank", "Flank steak", "protein", "oz", 8, 0.5, 64, 0, 18, meat()),
+  f("chicken-thigh-bone-in", "Chicken thigh, bone-in skin-on", "protein", "thigh", 2, 1, 46, 0, 30, {
+    units: "thighs",
+    note: "~3.5 oz meat + skin each",
+    section: "meat",
+    buy: { per: 0.4, unit: "lb", round: 0.25 },
+  }),
+  f("chicken-thigh-boneless", "Chicken thigh, boneless skinless", "protein", "oz", 8, 0.5, 58, 0, 18, meat()),
+  f("chicken-breast", "Chicken breast", "protein", "oz", 8, 0.5, 70, 0, 8, meat()),
+  f("roast-chicken", "Roast chicken (whole bird)", "protein", "oz", 8, 0.5, 62, 0, 30, {
+    note: "cooked meat with skin",
+    section: "meat",
+    buy: { per: 1 / 22, unit: "whole chicken", round: 1 },
+  }),
+  f("ground-turkey", "Ground turkey 93/7", "protein", "oz", 6, 0.5, 46, 0, 15, meat()),
+  f("pork-chop", "Pork chop, bone-in", "protein", "chop", 1, 1, 31, 0, 10, { units: "chops", note: "~4 oz meat each", section: "meat", buy: { per: 1, unit: "chops", round: 1 } }),
+  f("pork-tenderloin", "Pork tenderloin", "protein", "oz", 8, 0.5, 60, 0, 8, meat()),
+  f("bacon", "Bacon", "protein", "slice", 3, 1, 9, 0, 10, { units: "slices", section: "meat", buy: { per: 1 / 12, unit: "packs", round: 1 } }),
+  f("salmon", "Salmon", "protein", "oz", 6, 0.5, 38, 0, 21, meat({ buy: { per: 1 / 0.8 / 16, unit: "lb", round: 0.25 } })),
+  f("cod", "Cod or white fish", "protein", "oz", 6, 0.5, 39, 0, 1.5, meat({ buy: { per: 1 / 0.8 / 16, unit: "lb", round: 0.25 } })),
+  f("shrimp", "Shrimp", "protein", "oz", 6, 0.5, 40, 1, 2, meat({ buy: { per: 1 / 0.8 / 16, unit: "lb", round: 0.25 } })),
+  f("tuna", "Canned tuna", "protein", "can", 1, 0.5, 26, 0, 1, { units: "cans", section: "pantry", buy: { per: 1, unit: "cans", round: 1 } }),
+  f("sardines", "Sardines in olive oil", "protein", "can", 1, 0.5, 23, 0, 11, { units: "cans", section: "pantry", buy: { per: 1, unit: "cans", round: 1 } }),
+  f("eggs", "Eggs", "protein", "egg", 3, 1, 19, 1, 15, { units: "eggs", section: "dairy", buy: { per: 1 / 12, unit: "dozen", round: 1 } }),
+  f("egg-whites", "Egg whites", "protein", "cup", 0.5, 0.25, 13, 1, 0, { units: "cups", section: "dairy", buy: { per: 1 / 2, unit: "cartons", round: 1 } }),
+  f("greek-yogurt", "Greek yogurt, whole milk", "protein", "cup", 1, 0.25, 20, 8, 11, { units: "cups", section: "dairy", buy: { per: 1 / 4, unit: "large tubs", round: 1 } }),
+  f("greek-yogurt-nonfat", "Greek yogurt, nonfat", "protein", "cup", 1, 0.25, 23, 9, 0, { units: "cups", section: "dairy", buy: { per: 1 / 4, unit: "large tubs", round: 1 } }),
+  f("cottage-cheese", "Cottage cheese 4%", "protein", "cup", 1, 0.25, 25, 10, 10, { units: "cups", section: "dairy", buy: { per: 1 / 2, unit: "tubs", round: 1 } }),
+  f("beef-stick", "Beef stick", "protein", "stick", 1, 1, 9, 1, 7, { units: "sticks", section: "pantry", buy: { per: 1, unit: "sticks", round: 1 } }),
+
+  // ---------------- Carb ----------------
+  f("white-rice", "White rice", "carb", "cup", 0.75, 0.25, 3, 34, 0, { units: "cups", note: "cooked", section: "pantry", buy: { per: 1 / 3, unit: "cups dry", round: 0.5 } }),
+  f("couscous", "Couscous", "carb", "cup", 0.75, 0.25, 4, 27, 0, { units: "cups", note: "cooked", section: "pantry", buy: { per: 1 / 3, unit: "cups dry", round: 0.5 } }),
+  f("orzo", "Orzo", "carb", "cup", 0.75, 0.25, 6, 30, 1, { units: "cups", note: "cooked", section: "pantry", buy: { per: 1 / 2, unit: "cups dry", round: 0.5 } }),
+  f("pasta", "Pasta", "carb", "cup", 1, 0.25, 8, 43, 1, { units: "cups", note: "cooked", section: "pantry", buy: { per: 1 / 2, unit: "cups dry", round: 0.5 } }),
+  f("quinoa", "Quinoa", "carb", "cup", 0.75, 0.25, 6, 30, 3, { units: "cups", note: "cooked", section: "pantry", buy: { per: 1 / 3, unit: "cups dry", round: 0.5 } }),
+  f("oats", "Oats", "carb", "cup", 0.5, 0.25, 5, 27, 3, { units: "cups", note: "dry", section: "pantry" }),
+  f("sourdough", "Sourdough bread", "carb", "slice", 1, 1, 5, 25, 1, { units: "slices", section: "pantry", buy: { per: 1 / 14, unit: "loaves", round: 1 } }),
+  f("corn-tortilla", "Corn tortillas", "carb", "tortilla", 2, 1, 3, 22, 1, { units: "tortillas", section: "pantry", buy: { per: 1 / 30, unit: "packs", round: 1 } }),
+  f("potato", "Potato (russet or gold)", "carb", "medium", 1, 0.5, 4, 37, 0, { units: "medium", section: "produce", buy: { per: 1, unit: "potatoes", round: 1 } }),
+  f("sweet-potato", "Sweet potato", "carb", "medium", 1, 0.5, 2, 24, 0, { units: "medium", section: "produce", buy: { per: 1, unit: "sweet potatoes", round: 1 } }),
+  f("banana", "Banana", "carb", "medium", 1, 0.5, 1, 27, 0, { units: "medium", section: "produce", buy: { per: 1, unit: "bananas", round: 1 } }),
+  f("berries", "Berries", "carb", "cup", 1, 0.25, 1, 17, 0, { units: "cups", section: "produce", buy: { per: 1 / 2, unit: "containers", round: 1 } }),
+  f("apple", "Apple", "carb", "medium", 1, 0.5, 0, 25, 0, { units: "medium", section: "produce", buy: { per: 1, unit: "apples", round: 1 } }),
+  f("orange", "Orange", "carb", "medium", 1, 0.5, 1, 15, 0, { units: "medium", section: "produce", buy: { per: 1, unit: "oranges", round: 1 } }),
+  f("mango", "Mango", "carb", "cup", 1, 0.25, 1, 25, 1, { units: "cups", section: "produce", buy: { per: 1 / 1.5, unit: "mangoes", round: 1 } }),
+  f("pineapple", "Pineapple", "carb", "cup", 1, 0.25, 1, 22, 0, { units: "cups", section: "produce", buy: { per: 1 / 5, unit: "pineapples", round: 1 } }),
+  f("dates", "Medjool dates", "carb", "date", 2, 1, 0, 36, 0, { units: "dates", section: "produce", buy: { per: 1 / 20, unit: "containers", round: 1 } }),
+  f("honey", "Honey", "carb", "tbsp", 1, 0.5, 0, 17, 0, { section: "pantry" }),
+  f("maple-syrup", "Maple syrup", "carb", "tbsp", 1, 0.5, 0, 13, 0, { section: "pantry" }),
+  f("whole-milk", "Whole milk", "carb", "cup", 1, 0.25, 8, 12, 8, { units: "cups", section: "dairy", buy: { per: 1 / 8, unit: "half gallons", round: 1 } }),
+
+  // ---------------- Fat ----------------
+  f("butter", "Butter", "fat", "tbsp", 1, 0.5, 0, 0, 11.5, { section: "dairy", buy: { per: 1 / 8, unit: "sticks", round: 1 } }),
+  f("olive-oil", "Olive oil", "fat", "tbsp", 1, 0.5, 0, 0, 14, { section: "pantry" }),
+  f("avocado-oil", "Avocado oil", "fat", "tbsp", 1, 0.5, 0, 0, 14, { section: "pantry" }),
+  f("tallow", "Beef tallow", "fat", "tbsp", 1, 0.5, 0, 0, 13, { section: "pantry" }),
+  f("ghee", "Ghee", "fat", "tbsp", 1, 0.5, 0, 0, 14, { section: "pantry" }),
+  f("avocado", "Avocado", "fat", "avocado", 0.25, 0.25, 1, 4, 7, { units: "avocado", section: "produce", buy: { per: 1, unit: "avocados", round: 1 } }),
+  f("cheddar", "Cheddar or Monterey Jack", "fat", "oz", 1, 0.5, 7, 0, 9, { section: "dairy", buy: { per: 1 / 8, unit: "8-oz blocks or bags", round: 1 } }),
+  f("mozzarella", "Mozzarella", "fat", "oz", 1, 0.5, 6, 1, 6, { section: "dairy", buy: { per: 1 / 8, unit: "8-oz packs", round: 1 } }),
+  f("feta", "Feta", "fat", "oz", 1, 0.5, 4, 1, 6, { section: "dairy", buy: { per: 1 / 6, unit: "6-oz packs", round: 1 } }),
+  f("parmesan", "Parmesan", "fat", "cup", 0.25, 0.25, 8, 1, 6, { units: "cups", note: "grated", section: "dairy" }),
+  f("sour-cream", "Sour cream", "fat", "tbsp", 2, 1, 1, 1, 5, { section: "dairy", buy: { per: 1 / 16, unit: "tubs", round: 1 } }),
+  f("heavy-cream", "Heavy cream", "fat", "tbsp", 1, 0.5, 0, 0, 5.5, { section: "dairy" }),
+  f("olives", "Olives", "fat", "olive", 10, 1, 0, 2, 4.5, { units: "olives", section: "pantry", buy: { per: 1 / 40, unit: "jars", round: 1 } }),
+  f("macadamias", "Macadamia nuts", "fat", "oz", 1, 0.5, 2, 4, 21, { section: "pantry" }),
+  f("almonds", "Almonds", "fat", "oz", 1, 0.5, 6, 6, 14, { section: "pantry" }),
+
+  // ---------------- Extras ----------------
+  f("coffee-half-half", "Coffee with half and half", "extra", "tbsp", 2, 1, 1, 1, 3.5, { note: "half and half", section: "dairy", buy: { per: 1 / 64, unit: "quarts", round: 1 } }),
+  f("salsa", "Salsa", "extra", "tbsp", 2, 1, 0, 2, 0, { section: "pantry" }),
+  f("pico", "Pico de gallo", "extra", "cup", 0.25, 0.25, 0, 2, 0, { units: "cups", section: "produce" }),
+  f("pickles", "Pickles", "extra", "spear", 2, 1, 0, 2, 0, { units: "spears", section: "pantry" }),
+  f("pickled-onions", "Pickled onions", "extra", "tbsp", 2, 1, 0, 3, 0, { section: "pantry" }),
+  f("cucumber", "Cucumber", "extra", "cup", 1, 0.5, 1, 4, 0, { units: "cups", note: "sliced", section: "produce", buy: { per: 1 / 2.5, unit: "cucumbers", round: 1 } }),
+  f("tomatoes", "Cherry tomatoes", "extra", "cup", 1, 0.5, 1, 6, 0, { units: "cups", section: "produce", buy: { per: 1 / 2, unit: "containers", round: 1 } }),
+  f("hot-sauce", "Hot sauce", "extra", "tsp", 1, 1, 0, 0, 0, { section: "pantry" }),
 ];
 
-const BY_ID = new Map(MEAL_OPTIONS.map((o) => [o.id, o]));
+export type FoodMap = Map<string, Food>;
 
-export function mealOption(id: string): MealOption | null {
-  return BY_ID.get(id) ?? null;
+export function foodMap(custom: Food[] = []): FoodMap {
+  return new Map([...FOODS, ...custom].map((x) => [x.id, x]));
 }
 
-export function optionsFor(slot: MealSlot): MealOption[] {
-  return MEAL_OPTIONS.filter((o) => o.slot === slot);
+export function caloriesOf(p: number, c: number, fat: number): number {
+  return Math.round(p * 4 + c * 4 + fat * 9);
 }
 
-export const SNACK_CALORIES = 250;
-export const PROTEIN_TARGET = 180;
+export function servingCalories(food: Food): number {
+  return caloriesOf(food.protein, food.carbs, food.fat);
+}
 
-export type DayPlan = Record<MealSlot, string>;
+// ---------------------------------------------------------------------------
+// Amounts
+
+const FRACTIONS: [number, string][] = [
+  [0.25, "¼"],
+  [0.5, "½"],
+  [0.75, "¾"],
+];
+
+export function formatNumber(n: number): string {
+  const whole = Math.floor(n + 1e-9);
+  const frac = n - whole;
+  const sym = FRACTIONS.find(([v]) => Math.abs(v - frac) < 0.01)?.[1];
+  if (sym) return whole === 0 ? sym : `${whole}${sym}`;
+  return Number.isInteger(Math.round(n * 100) / 100) ? String(Math.round(n)) : String(Math.round(n * 10) / 10);
+}
+
+export function formatAmount(food: Food, amount: number): string {
+  const plural = amount > 1 + 1e-9 && food.units ? food.units : food.unit;
+  return `${formatNumber(amount)} ${plural}`;
+}
+
+export function roundToStep(amount: number, step: number): number {
+  return Math.max(step, Math.round(amount / step) * step);
+}
+
+// ---------------------------------------------------------------------------
+// Meals
+
+export interface MealItem {
+  id: string;
+  /** Amount in the food's unit. */
+  amount: number;
+}
+
+export interface Meal {
+  protein: MealItem | null;
+  carb: MealItem | null;
+  fat: MealItem | null;
+  extras: MealItem[];
+}
+
+export type DayPlan = Record<MealSlot, Meal>;
 /** Monday first. */
 export type WeekPlan = DayPlan[];
 
-/** The doc's defaults: rotating breakfasts, beef bowls on workdays, the dinner rotation. */
-export function defaultWeek(): WeekPlan {
-  const breakfasts = ["b-eggs-toast", "b-yogurt-bowl", "b-busy", "b-eggs-fruit", "b-busy", "b-eggs-toast", "b-eggs-toast"];
-  const lunches = ["l-beef-bowl", "l-beef-bowl", "l-beef-bowl", "l-beef-bowl", "l-beef-bowl", "l-out", "l-leftovers"];
-  const dinners = ["d-chicken-thighs", "d-steak", "d-salmon", "d-burgers", "d-out", "d-steak", "d-roast-chicken"];
-  return breakfasts.map((b, i) => ({ breakfast: b, lunch: lunches[i], dinner: dinners[i] }));
+export interface Macros {
+  protein: number;
+  carbs: number;
+  fat: number;
+  calories: number;
 }
 
-/** Fills holes (unknown ids, short weeks) from the defaults. */
-export function normalizeWeek(plan: unknown): WeekPlan {
-  const base = defaultWeek();
+export const EMPTY_MEAL: Meal = { protein: null, carb: null, fat: null, extras: [] };
+
+export function itemMacros(item: MealItem, foods: FoodMap): Macros {
+  const food = foods.get(item.id);
+  if (!food) return { protein: 0, carbs: 0, fat: 0, calories: 0 };
+  const k = item.amount / food.serving;
+  const p = food.protein * k;
+  const c = food.carbs * k;
+  const fat = food.fat * k;
+  return { protein: p, carbs: c, fat, calories: caloriesOf(p, c, fat) };
+}
+
+export function mealItems(meal: Meal): MealItem[] {
+  return [meal.protein, meal.carb, meal.fat, ...meal.extras].filter((x): x is MealItem => !!x);
+}
+
+export function sumMacros(list: Macros[]): Macros {
+  const t = list.reduce((a, m) => ({ protein: a.protein + m.protein, carbs: a.carbs + m.carbs, fat: a.fat + m.fat, calories: 0 }), {
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+    calories: 0,
+  });
+  return { ...t, calories: caloriesOf(t.protein, t.carbs, t.fat) };
+}
+
+export function mealMacros(meal: Meal, foods: FoodMap): Macros {
+  return sumMacros(mealItems(meal).map((i) => itemMacros(i, foods)));
+}
+
+// ---------------------------------------------------------------------------
+// Targets
+
+export interface DailyTargets {
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export const DEFAULT_TARGETS: DailyTargets = { protein: 190, carbs: 150, fat: 80 };
+
+/** Left for snacks each day (a beef stick and a piece of fruit). */
+export const SNACK_ALLOWANCE: DailyTargets = { protein: 10, carbs: 20, fat: 7 };
+
+/** Each meal's share: what's left after snacks, split three ways. */
+export function mealTarget(daily: DailyTargets): Macros {
+  const p = Math.max(0, (daily.protein - SNACK_ALLOWANCE.protein) / 3);
+  const c = Math.max(0, (daily.carbs - SNACK_ALLOWANCE.carbs) / 3);
+  const fat = Math.max(0, (daily.fat - SNACK_ALLOWANCE.fat) / 3);
+  return { protein: Math.round(p), carbs: Math.round(c), fat: Math.round(fat), calories: caloriesOf(p, c, fat) };
+}
+
+export function dailyCalories(t: DailyTargets): number {
+  return caloriesOf(t.protein, t.carbs, t.fat);
+}
+
+// ---------------------------------------------------------------------------
+// Balance
+
+const MAX_SERVINGS: Record<FoodCat, number> = { protein: 2, carb: 4, fat: 4, extra: 1 };
+
+function candidates(food: Food): number[] {
+  const out: number[] = [];
+  const max = food.serving * MAX_SERVINGS[food.cat];
+  // At least a quarter serving (you picked it, so it's in the meal).
+  const min = Math.max(food.step, food.serving * 0.25);
+  for (let a = Math.ceil(min / food.step - 1e-9) * food.step; a <= max + 1e-9; a += food.step) out.push(Math.round(a * 1000) / 1000);
+  if (out.length === 0) out.push(food.serving);
+  // Keep the search small for fine steps.
+  if (out.length > 40) {
+    const every = Math.ceil(out.length / 40);
+    return out.filter((_, i) => i % every === 0);
+  }
+  return out;
+}
+
+/**
+ * Picks portions of the meal's protein, carb and fat that land closest to
+ * the target. Protein matters most, then carbs, then fat. Extras stay as
+ * they are. Exhaustive over each food's steps (a few thousand combos).
+ */
+export function balanceMeal(meal: Meal, target: Macros, foods: FoodMap): Meal {
+  const fixed = sumMacros(meal.extras.map((e) => itemMacros(e, foods)));
+  const slots = (["protein", "carb", "fat"] as const).filter((s) => meal[s] && foods.has(meal[s]!.id));
+  if (slots.length === 0) return meal;
+  const options = slots.map((s) => {
+    const food = foods.get(meal[s]!.id)!;
+    return candidates(food).map((amount) => ({ amount, m: itemMacros({ id: food.id, amount }, foods), food }));
+  });
+  const rel = (v: number, t: number) => (t > 0 ? (v - t) / t : v / 20);
+  let best: number[] | null = null;
+  let bestScore = Infinity;
+  const pick: number[] = new Array(slots.length).fill(0);
+  const walk = (i: number, p: number, c: number, fat: number) => {
+    if (i === slots.length) {
+      const tp = p + fixed.protein;
+      const tc = c + fixed.carbs;
+      const tf = fat + fixed.fat;
+      // Protein first: a fatty protein (ribeye, eggs) still gets its full
+      // portion, and the fat lands where it lands.
+      // Calories keep the total honest: when the protein brings extra fat,
+      // the carbs come down to make room.
+      const cal = tp * 4 + tc * 4 + tf * 9;
+      let score =
+        10 * rel(tp, target.protein) ** 2 + 4 * rel(cal, target.calories) ** 2 + 1 * rel(tc, target.carbs) ** 2 + 0.5 * rel(tf, target.fat) ** 2;
+      // Small nudge toward normal-looking portions.
+      for (let k = 0; k < slots.length; k++) {
+        const o = options[k][pick[k]];
+        score += 0.01 * (o.amount / o.food.serving - 1) ** 2;
+      }
+      if (score < bestScore) {
+        bestScore = score;
+        best = [...pick];
+      }
+      return;
+    }
+    for (let j = 0; j < options[i].length; j++) {
+      pick[i] = j;
+      const m = options[i][j].m;
+      walk(i + 1, p + m.protein, c + m.carbs, fat + m.fat);
+    }
+  };
+  walk(0, 0, 0, 0);
+  const next: Meal = { ...meal, extras: [...meal.extras] };
+  slots.forEach((s, k) => {
+    next[s] = { id: meal[s]!.id, amount: options[k][best![k]].amount };
+  });
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Week defaults and storage
+
+const item = (id: string, foods: FoodMap, amount?: number): MealItem => ({ id, amount: amount ?? foods.get(id)?.serving ?? 1 });
+
+function meal(protein: string | null, carb: string | null, fat: string | null, extras: [string, number?][], foods: FoodMap): Meal {
+  return {
+    protein: protein ? item(protein, foods) : null,
+    carb: carb ? item(carb, foods) : null,
+    fat: fat ? item(fat, foods) : null,
+    extras: extras.map(([id, a]) => item(id, foods, a)),
+  };
+}
+
+/** The plan doc's rotation, balanced to the targets. */
+export function defaultWeek(targets: DailyTargets = DEFAULT_TARGETS, foods: FoodMap = foodMap()): WeekPlan {
+  const t = mealTarget(targets);
+  const coffee: [string, number?] = ["coffee-half-half"];
+  const breakfasts = [
+    meal("eggs", "sourdough", "butter", [coffee], foods),
+    meal("greek-yogurt", "berries", null, [coffee, ["honey", 1]], foods),
+    meal("eggs", "banana", null, [coffee, ["greek-yogurt", 1]], foods),
+    meal("eggs", "sourdough", "butter", [coffee], foods),
+    meal("greek-yogurt", "berries", null, [coffee, ["honey", 1]], foods),
+    meal("eggs", "potato", "butter", [coffee], foods),
+    meal("eggs", "sourdough", "butter", [coffee], foods),
+  ];
+  const bowl = () => meal("ground-beef-90", "white-rice", "avocado", [["salsa"], ["cheddar", 1]], foods);
+  const lunches = [bowl(), bowl(), bowl(), bowl(), bowl(), meal("sirloin", "white-rice", null, [["salsa"]], foods), meal("roast-chicken", "potato", null, [["pickles"]], foods)];
+  const dinners = [
+    meal("chicken-thigh-boneless", "potato", "butter", [["cucumber"]], foods),
+    meal("sirloin", "potato", "butter", [["tomatoes"]], foods),
+    meal("salmon", "white-rice", "olives", [["cucumber"]], foods),
+    meal("ground-beef-85", "potato", "cheddar", [["pickles"]], foods),
+    meal("pork-chop", "sweet-potato", "butter", [], foods),
+    meal("ny-strip", "potato", "butter", [["tomatoes"]], foods),
+    meal("roast-chicken", "potato", "butter", [["cucumber"]], foods),
+  ];
+  return breakfasts.map((b, i) => ({
+    breakfast: balanceMeal(b, t, foods),
+    lunch: balanceMeal(lunches[i], t, foods),
+    dinner: balanceMeal(dinners[i], t, foods),
+  }));
+}
+
+function cleanItem(x: unknown, foods: FoodMap, cat?: FoodCat): MealItem | null {
+  if (!x || typeof x !== "object") return null;
+  const { id, amount } = x as { id?: unknown; amount?: unknown };
+  if (typeof id !== "string" || !foods.has(id)) return null;
+  if (cat && foods.get(id)!.cat !== cat) return null;
+  const a = typeof amount === "number" && amount > 0 ? amount : foods.get(id)!.serving;
+  return { id, amount: a };
+}
+
+function cleanMeal(x: unknown, foods: FoodMap): Meal | null {
+  if (!x || typeof x !== "object") return null;
+  const m = x as Record<string, unknown>;
+  if (!("extras" in m) && !("protein" in m)) return null; // old option-id format
+  return {
+    protein: cleanItem(m.protein, foods, "protein"),
+    carb: cleanItem(m.carb, foods, "carb"),
+    fat: cleanItem(m.fat, foods, "fat"),
+    extras: Array.isArray(m.extras) ? m.extras.map((e) => cleanItem(e, foods)).filter((e): e is MealItem => !!e) : [],
+  };
+}
+
+/** Repairs stored data; anything missing or in the old format falls back to the defaults. */
+export function normalizeWeek(plan: unknown, foods: FoodMap, targets: DailyTargets = DEFAULT_TARGETS): WeekPlan {
+  const base = defaultWeek(targets, foods);
   if (!Array.isArray(plan)) return base;
   return base.map((day, i) => {
-    const d = (plan[i] ?? {}) as Partial<DayPlan>;
-    const pick = (slot: MealSlot) => {
-      const id = d[slot];
-      const opt = typeof id === "string" ? mealOption(id) : null;
-      return opt && opt.slot === slot ? opt.id : day[slot];
+    const d = (plan[i] ?? {}) as Record<string, unknown>;
+    return {
+      breakfast: cleanMeal(d.breakfast, foods) ?? day.breakfast,
+      lunch: cleanMeal(d.lunch, foods) ?? day.lunch,
+      dinner: cleanMeal(d.dinner, foods) ?? day.dinner,
     };
-    return { breakfast: pick("breakfast"), lunch: pick("lunch"), dinner: pick("dinner") };
   });
 }
 
-export function dayTotals(day: DayPlan): { calories: number; protein: number } {
-  let calories = SNACK_CALORIES;
-  let protein = 10; // a beef stick or cheese stick
-  for (const slot of SLOTS) {
-    const o = mealOption(day[slot]);
-    if (o) {
-      calories += o.calories;
-      protein += o.protein;
-    }
-  }
-  return { calories, protein };
+export function mealSummary(meal: Meal, foods: FoodMap): string {
+  const parts = [meal.protein, meal.carb, meal.fat]
+    .filter((x): x is MealItem => !!x)
+    .map((i) => {
+      const food = foods.get(i.id);
+      return food ? `${food.name} ${formatAmount(food, i.amount)}` : null;
+    })
+    .filter(Boolean);
+  return parts.length ? parts.join(" · ") : "Nothing picked yet";
 }
 
+export function dayTotals(day: DayPlan, foods: FoodMap): Macros {
+  const meals = SLOTS.map((s) => mealMacros(day[s], foods));
+  const snack = { ...SNACK_ALLOWANCE, calories: 0 };
+  return sumMacros([...meals, { protein: snack.protein, carbs: snack.carbs, fat: snack.fat, calories: 0 }]);
+}
+
+// ---------------------------------------------------------------------------
+// Groceries and prep
+
 export interface GroceryLine {
-  key: ItemKey;
+  key: string;
   name: string;
   section: GrocerySection;
   amount: string;
@@ -327,87 +470,84 @@ function roundUp(n: number, step: number): number {
   return Math.ceil(n / step - 1e-9) * step;
 }
 
-function formatAmount(item: Item, qty: number): string {
-  if (item.pack) {
-    const packs = Math.max(1, Math.ceil(qty / item.pack.size - 1e-9));
-    return `${packs} ${packs === 1 ? item.pack.singular : item.pack.plural}`;
-  }
-  if (item.unit === "lb") {
-    const lb = roundUp(qty, 0.25);
-    return `${Number.isInteger(lb) ? lb : lb.toFixed(2).replace(/0$/, "")} lb`;
-  }
-  return String(Math.max(1, Math.ceil(qty - 1e-9)));
-}
-
-/** Everything the week's picks need, rolled up and grouped by store section. */
-export function groceryList(week: WeekPlan): GroceryLine[] {
-  const totals = new Map<ItemKey, number>();
-  const add = (k: ItemKey, n: number) => totals.set(k, (totals.get(k) ?? 0) + n);
+/** Everything the week's picks need. Dinner proteins x1.75 when cooking for two. */
+export function groceryList(week: WeekPlan, foods: FoodMap, dinnerForTwo: boolean): GroceryLine[] {
+  const totals = new Map<string, number>();
   for (const day of week) {
     for (const slot of SLOTS) {
-      const o = mealOption(day[slot]);
-      if (!o) continue;
-      for (const [k, n] of Object.entries(o.groceries) as [ItemKey, number][]) add(k, n);
-      if (o.potato) add("potatoes", 1);
+      for (const it of mealItems(day[slot])) {
+        const food = foods.get(it.id);
+        if (!food) continue;
+        const k = slot === "dinner" && dinnerForTwo && food.cat === "protein" ? 1.75 : 1;
+        totals.set(it.id, (totals.get(it.id) ?? 0) + it.amount * k);
+      }
     }
   }
   const lines: GroceryLine[] = [];
-  for (const [key, qty] of totals) {
-    if (qty <= 0) continue;
-    const item: Item = ITEMS[key];
-    lines.push({ key, name: item.name, section: item.section, amount: formatAmount(item, qty) });
+  for (const [id, total] of totals) {
+    const food = foods.get(id)!;
+    let amount: string;
+    if (food.buy) {
+      const n = Math.max(food.buy.round, roundUp(total * food.buy.per, food.buy.round));
+      amount = `${food.buy.unit === "lb" ? String(Math.round(n * 100) / 100) : formatNumber(n)} ${food.buy.unit}`;
+    } else {
+      amount = `${formatAmount(food, roundUp(total, food.step))} for the week`;
+    }
+    lines.push({ key: id, name: food.name, section: food.section ?? "pantry", amount });
   }
-  const order = Object.keys(ITEMS);
-  return lines.sort(
-    (a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section) || order.indexOf(a.key) - order.indexOf(b.key)
-  );
+  const order = new Map([...foods.keys()].map((k, i) => [k, i]));
+  return lines.sort((a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section) || (order.get(a.key)! - order.get(b.key)!));
 }
 
 /** Bought every week no matter the picks. */
-export const SNACK_STAPLES = ["Cucumbers (3-4)", "Cherry tomatoes (2 containers)", "Beef sticks, no seed oils (1 box)", "Cheese sticks", "Pickles and olives", "Pork rinds or beef chips (fried in their own fat)"];
+export const SNACK_STAPLES = ["Beef sticks, no seed oils (1 box)", "Fruit for snacks", "Pickles", "Pork rinds or beef chips (fried in their own fat)"];
 /** Check you still have these; they last a few weeks. */
-export const PANTRY_CHECK = ["Butter", "White rice", "Salsa (no oil on the label)", "Honey", "Dates", "Olive or avocado oil", "Salt", "Taco spices: chili powder, cumin, garlic powder, onion powder, oregano"];
+export const PANTRY_CHECK = ["Salt", "Taco spices: chili powder, cumin, garlic powder, onion powder, oregano", "Hot sauce"];
 
 export interface PrepStep {
   id: string;
   text: string;
 }
 
-/** Sunday prep worked out from the week (Monday-Saturday lunches and breakfasts). */
-export function prepSteps(week: WeekPlan): PrepStep[] {
-  const steps: PrepStep[] = [];
-  const cook: Record<string, number> = {};
-  let rice = 0;
-  let eggs = 0;
-  let potatoes = 0;
+const BATCH_CARBS = new Set(["white-rice", "couscous", "orzo", "quinoa", "pasta"]);
+const BAKE = new Set(["potato", "sweet-potato"]);
+
+/** Sunday prep: workday lunch proteins and grains cooked ahead, potatoes baked. */
+export function prepSteps(week: WeekPlan, foods: FoodMap): PrepStep[] {
+  const lunchProtein = new Map<string, number>();
+  const grains = new Map<string, number>();
+  const bake = new Map<string, number>();
+  let eggDays = 0;
   let lunches = 0;
-  for (const day of week) {
-    for (const slot of SLOTS) {
-      const o = mealOption(day[slot]);
-      if (!o) continue;
-      if (o.prepCook) cook[o.prepCook] = (cook[o.prepCook] ?? 0) + (o.groceries[o.prepCook] ?? 0);
-      if (o.riceCups) rice += o.riceCups;
-      if (o.hardBoiled) eggs += o.hardBoiled;
-      if (o.potato) potatoes += 1;
-      if (slot === "lunch" && o.prepCook) lunches += 1;
+  week.forEach((day, i) => {
+    if (i < 5 && day.lunch.protein) {
+      lunches += 1;
+      lunchProtein.set(day.lunch.protein.id, (lunchProtein.get(day.lunch.protein.id) ?? 0) + day.lunch.protein.amount);
     }
+    for (const slot of SLOTS) {
+      const m = day[slot];
+      if (m.carb && BATCH_CARBS.has(m.carb.id) && (slot !== "dinner" || i < 5)) grains.set(m.carb.id, (grains.get(m.carb.id) ?? 0) + m.carb.amount);
+      if (m.carb && BAKE.has(m.carb.id)) bake.set(m.carb.id, (bake.get(m.carb.id) ?? 0) + m.carb.amount);
+    }
+    if (day.breakfast.protein?.id === "eggs") eggDays += 1;
+  });
+  const steps: PrepStep[] = [];
+  if (bake.size) {
+    const what = [...bake].map(([id, n]) => `${Math.ceil(n)} ${foods.get(id)!.name.toLowerCase().replace(/ \(.*\)/, "")}${Math.ceil(n) > 1 ? "s" : ""}`).join(" and ");
+    steps.push({ id: "bake", text: `Oven to 425°F. Bake ${what} for the week (about 45-60 min). They reheat well.` });
   }
-  const lb = (n: number) => `${roundUp(n, 0.25)} lb`.replace(".0 lb", " lb");
-  if (potatoes > 0 || week[6].dinner === "d-roast-chicken") {
-    const parts = [];
-    if (week[6].dinner === "d-roast-chicken") parts.push("the whole chicken (Sunday dinner)");
-    if (potatoes > 0) parts.push(`${potatoes} potatoes`);
-    steps.push({ id: "oven", text: `Oven to 425°F. Roast ${parts.join(" and ")}. The potatoes reheat all week.` });
+  for (const [id, oz] of lunchProtein) {
+    const food = foods.get(id)!;
+    const raw = food.buy?.unit === "lb" ? ` (about ${formatNumber(roundUp(oz * food.buy.per, 0.25))} lb raw)` : "";
+    steps.push({ id: `cook-${id}`, text: `Cook ${formatAmount(food, roundUp(oz, food.step))} of ${food.name.toLowerCase()} for lunches${raw}.` });
   }
-  if (cook.groundBeefLean) steps.push({ id: "beef", text: `Brown ${lb(cook.groundBeefLean)} of 90/10 ground beef with taco seasoning (15 min).` });
-  if (cook.chickenThighs) steps.push({ id: "chicken", text: `Bake ${lb(cook.chickenThighs)} of chicken thighs at 425°F for 20-25 min, then shred.` });
-  if (cook.steak) steps.push({ id: "steak", text: `Sear ${lb(cook.steak)} of steak for bowls, rest it, slice thin.` });
-  if (rice > 0) {
-    const dry = roundUp(rice / 3, 0.5);
-    steps.push({ id: "rice", text: `Cook ${dry} cup${dry === 1 ? "" : "s"} of dry rice (about ${roundUp(rice, 0.5)} cups cooked).` });
+  for (const [id, cups] of grains) {
+    const food = foods.get(id)!;
+    const dry = food.buy ? ` (${formatNumber(roundUp(cups * food.buy.per, 0.25))} cups dry)` : "";
+    steps.push({ id: `grain-${id}`, text: `Cook ${formatAmount(food, roundUp(cups, 0.25))} of ${food.name.toLowerCase()}${dry}.` });
   }
-  if (eggs > 0) steps.push({ id: "eggs", text: `Hard-boil ${roundUp(eggs, 6)} eggs: boil 10 min, then ice water.` });
-  if (lunches > 0) steps.push({ id: "pack", text: `Pack ${lunches} lunch container${lunches === 1 ? "" : "s"} with protein and rice. Add avocado and salsa the morning you eat it.` });
-  steps.push({ id: "veg", text: "Wash and slice cucumbers, rinse cherry tomatoes. Keep them at eye level in the fridge." });
+  if (eggDays >= 3) steps.push({ id: "eggs", text: "Hard-boil a dozen eggs for rushed mornings and snacks: boil 10 min, then ice water." });
+  if (lunches > 0) steps.push({ id: "pack", text: `Pack ${lunches} lunch container${lunches === 1 ? "" : "s"}. Add avocado and salsa the morning you eat it.` });
+  steps.push({ id: "veg", text: "Wash and slice cucumbers, rinse tomatoes. Keep them at eye level in the fridge." });
   return steps;
 }

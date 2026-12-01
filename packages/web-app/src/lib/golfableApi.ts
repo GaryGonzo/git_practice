@@ -3708,3 +3708,55 @@ export async function saveFitMealWeek(userId: string, week: FitMealWeekRow): Pro
   );
   if (error) throw error;
 }
+
+// Meals picker state (0077): favorites, recents, custom foods, cook-for-two.
+export interface FitMealPrefs {
+  favorites: string[];
+  recents: string[];
+  customFoods: unknown[];
+  dinnerForTwo: boolean;
+}
+
+export async function getFitMealPrefs(userId: string): Promise<FitMealPrefs> {
+  const { data, error } = await supabase
+    .from("fit_meal_prefs")
+    .select("favorites, recents, custom_foods, dinner_for_two")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return {
+    favorites: (data?.favorites ?? []) as string[],
+    recents: (data?.recents ?? []) as string[],
+    customFoods: Array.isArray(data?.custom_foods) ? (data!.custom_foods as unknown[]) : [],
+    dinnerForTwo: data?.dinner_for_two ?? true,
+  };
+}
+
+export async function saveFitMealPrefs(userId: string, prefs: FitMealPrefs): Promise<void> {
+  const { error } = await supabase.from("fit_meal_prefs").upsert(
+    {
+      user_id: userId,
+      favorites: prefs.favorites,
+      recents: prefs.recents.slice(0, 30),
+      custom_foods: prefs.customFoods,
+      dinner_for_two: prefs.dinnerForTwo,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id" }
+  );
+  if (error) throw error;
+}
+
+/** Daily macro targets live on the nutrition plan; calories follow from them. */
+export async function saveFitMacroTargets(userId: string, t: { protein: number; carbs: number; fat: number }): Promise<void> {
+  const payload = {
+    user_id: userId,
+    protein_g: Math.round(t.protein),
+    carbs_g: Math.round(t.carbs),
+    fat_g: Math.round(t.fat),
+    daily_calories: Math.round(t.protein * 4 + t.carbs * 4 + t.fat * 9),
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await supabase.from("fit_nutrition_plans").upsert(payload, { onConflict: "user_id" });
+  if (error) throw error;
+}
