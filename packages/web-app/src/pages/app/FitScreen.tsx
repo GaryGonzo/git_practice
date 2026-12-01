@@ -285,7 +285,7 @@ function TodayMealsCard({ userId }: { userId: string | null }) {
               <li key={slot} className="flex items-baseline gap-3">
                 <span className="font-label w-[4.6rem] flex-none text-sm font-semibold text-neutral-400">{SLOT_LABEL[slot]}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="font-label block text-[0.98rem] leading-snug font-bold">{mealSummary(state.day[slot], state.foods)}</span>
+                  <span className="font-label block text-[0.98rem] leading-snug font-bold">{state.day[slot].name ?? mealSummary(state.day[slot], state.foods)}</span>
                   <span className="font-body block text-xs text-neutral-500">
                     {Math.round(m.protein)}P · {Math.round(m.carbs)}C · {Math.round(m.fat)}F · {m.calories} cal
                   </span>
