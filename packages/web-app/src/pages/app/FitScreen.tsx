@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { todayISO, getFitRoutineLogs, saveFitRoutineLog, type FitRoutineLog } from "../../lib/golfableApi";
+import { Link } from "react-router-dom";
+import { todayISO, getFitMealWeek, getFitRoutineLogs, saveFitRoutineLog, type FitRoutineLog } from "../../lib/golfableApi";
+import { defaultWeek, mealOption, normalizeWeek, SLOT_LABEL, SLOTS, type DayPlan } from "../../lib/mealPlan";
 import { useAuth } from "../../lib/AuthProvider";
 import { consistency, weekStart, WEEKLY_GOAL } from "../../lib/fitConsistency";
 import {
@@ -239,6 +241,53 @@ function ConsistencyCard({ logs }: { logs: FitRoutineLog[] | null }) {
   );
 }
 
+// Today's three meals from this week's plan (or last week's, or the
+// defaults), with a way into Build your week.
+function TodayMealsCard({ userId }: { userId: string | null }) {
+  const [day, setDay] = useState<DayPlan | null>(null);
+  const [planned, setPlanned] = useState(false);
+  useEffect(() => {
+    if (!userId) return;
+    const today = todayISO();
+    const dow = (new Date(`${today}T12:00:00`).getDay() + 6) % 7;
+    getFitMealWeek(userId, weekStart(today))
+      .then(({ row, previous }) => {
+        const src = row ?? previous;
+        setPlanned(!!row);
+        setDay((src ? normalizeWeek(src.plan) : defaultWeek())[dow]);
+      })
+      .catch(() => setDay(defaultWeek()[dow]));
+  }, [userId]);
+  return (
+    <section className="mt-4 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]">
+      <div className="flex items-baseline justify-between">
+        <h2 className="font-label text-lg font-semibold text-neutral-800">Today's meals</h2>
+        <Link to="/app/fit/meals" className="font-label text-brand text-sm font-bold">
+          {planned ? "This week" : "Build your week"}
+        </Link>
+      </div>
+      {!day ? (
+        <div className="mt-2 h-20 animate-pulse rounded-xl bg-neutral-50" />
+      ) : (
+        <ul className="mt-1.5 space-y-1.5">
+          {SLOTS.map((slot) => {
+            const o = mealOption(day[slot]);
+            return (
+              <li key={slot} className="flex items-baseline gap-3">
+                <span className="font-label w-[4.6rem] flex-none text-sm font-semibold text-neutral-400">{SLOT_LABEL[slot]}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-label block text-[1.02rem] leading-tight font-bold">{o?.name}</span>
+                  <span className="font-body block truncate text-xs text-neutral-500">{o?.detail}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function FitScreen() {
   const { session, profile } = useAuth();
   // Fit opens on the welcome screen (consistency); the routine is one tap in.
@@ -371,6 +420,7 @@ export function FitScreen() {
           {cta}
           <ChevronRight className="h-5 w-5" />
         </button>
+        <TodayMealsCard userId={userId} />
       </div>
     );
   }

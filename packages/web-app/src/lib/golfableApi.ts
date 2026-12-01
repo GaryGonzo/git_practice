@@ -3658,3 +3658,53 @@ export async function getFitRoutineLogs(userId: string, sinceDate: string): Prom
   if (error) throw error;
   return (data ?? []) as FitRoutineLog[];
 }
+
+// ---------------------------------------------------------------------------
+// Golfable Fit: Build your week (meals, 0076). The meal catalog and the
+// grocery/prep math live in lib/mealPlan.ts; this stores the picks.
+
+export interface FitMealWeekRow {
+  weekStart: string;
+  plan: unknown;
+  groceryChecked: string[];
+  prepChecked: string[];
+}
+
+/** The given week, or the most recent earlier week (to copy forward), or null. */
+export async function getFitMealWeek(
+  userId: string,
+  weekStart: string
+): Promise<{ row: FitMealWeekRow | null; previous: FitMealWeekRow | null }> {
+  const { data, error } = await supabase
+    .from("fit_meal_weeks")
+    .select("week_start, plan, grocery_checked, prep_checked")
+    .eq("user_id", userId)
+    .lte("week_start", weekStart)
+    .order("week_start", { ascending: false })
+    .limit(2);
+  if (error) throw error;
+  const rows = (data ?? []).map((r) => ({
+    weekStart: r.week_start as string,
+    plan: r.plan,
+    groceryChecked: (r.grocery_checked ?? []) as string[],
+    prepChecked: (r.prep_checked ?? []) as string[],
+  }));
+  const row = rows.find((r) => r.weekStart === weekStart) ?? null;
+  const previous = rows.find((r) => r.weekStart < weekStart) ?? null;
+  return { row, previous };
+}
+
+export async function saveFitMealWeek(userId: string, week: FitMealWeekRow): Promise<void> {
+  const { error } = await supabase.from("fit_meal_weeks").upsert(
+    {
+      user_id: userId,
+      week_start: week.weekStart,
+      plan: week.plan,
+      grocery_checked: week.groceryChecked,
+      prep_checked: week.prepChecked,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,week_start" }
+  );
+  if (error) throw error;
+}

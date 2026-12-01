@@ -31,6 +31,7 @@ function golfNav(hasFit: boolean): NavItem[] {
 
 const FIT_NAV: NavItem[] = [
   { to: "/app/fit", label: "Workout", end: true, icon: DumbbellIcon },
+  { to: "/app/fit/meals", label: "Meals", end: false, icon: MealsIcon },
   { to: "/app/golf", label: "Golfable", end: false, icon: SwitchIcon },
 ];
 
@@ -49,6 +50,15 @@ export function SwitchIcon({ className }: { className?: string }) {
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
       <path d="M5 8h12m-3.5-3.5L17 8l-3.5 3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M19 16H7m3.5-3.5L7 16l3.5 3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function MealsIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path d="M7 3v8m-2.5-8v5a2.5 2.5 0 005 0V3M7 11v10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M17 21V3c-2 0-3.5 2.5-3.5 6.5S15 13 17 13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
