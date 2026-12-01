@@ -1,32 +1,61 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../lib/AuthProvider";
-import { getFitMealWeek, saveFitMealWeek, todayISO } from "../../lib/golfableApi";
+import {
+  getFitMealPrefs,
+  getFitMealWeek,
+  getFitNutritionPlan,
+  saveFitMacroTargets,
+  saveFitMealPrefs,
+  saveFitMealWeek,
+  todayISO,
+  type FitMealPrefs,
+} from "../../lib/golfableApi";
 import { weekStart } from "../../lib/fitConsistency";
 import {
+  balanceMeal,
+  CAT_LABEL,
+  caloriesOf,
+  dailyCalories,
   dayTotals,
+  DEFAULT_TARGETS,
   defaultWeek,
+  foodMap,
+  formatAmount,
   groceryList,
-  mealOption,
+  itemMacros,
+  mealMacros,
+  mealSummary,
+  mealTarget,
   normalizeWeek,
-  optionsFor,
-  prepSteps,
   PANTRY_CHECK,
-  PROTEIN_TARGET,
+  prepSteps,
+  roundToStep,
   SECTION_LABEL,
   SECTION_ORDER,
+  servingCalories,
   SLOT_LABEL,
   SLOTS,
+  SNACK_ALLOWANCE,
   SNACK_STAPLES,
+  type DailyTargets,
+  type Food,
+  type FoodCat,
+  type FoodMap,
+  type Macros,
+  type Meal,
   type MealSlot,
   type WeekPlan,
 } from "../../lib/mealPlan";
 import { ChevronLeft, ChevronRight, PageHeader } from "../../components/ui";
 
-// Golfable Fit: Build your week. Plan = 7 days of picks (pre-filled, tap to
-// swap). Groceries and Sunday prep are worked out from the picks and can be
-// ticked off in the store / kitchen. Saved per week to the account.
+// Golfable Fit: Build your week.
+// Plan: 7 days x 3 meals. Each meal = a protein, a carb, a fat (picked from
+// dropdowns with All / Recent / Favorites, or added by hand) plus extras.
+// "Balance" sets the portions to hit the meal's share of the daily targets.
+// Groceries and Sunday prep are worked out from the picks.
 
 type Tab = "plan" | "groceries" | "prep";
+const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 interface WeekState {
   weekStart: string;
@@ -34,8 +63,6 @@ interface WeekState {
   groceryChecked: string[];
   prepChecked: string[];
 }
-
-const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function addDaysISO(date: string, n: number): string {
   const d = new Date(`${date}T12:00:00`);
@@ -47,20 +74,37 @@ function shortDate(date: string): string {
   return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+const r = (n: number) => Math.round(n);
+
+function MacroLine({ m, className = "" }: { m: Macros; className?: string }) {
+  return (
+    <span className={`font-label text-sm font-semibold text-neutral-500 ${className}`}>
+      {r(m.protein)}P · {r(m.carbs)}C · {r(m.fat)}F · {m.calories.toLocaleString()} cal
+    </span>
+  );
+}
+
+function Sheet({ children, onClose, label, tall = false }: { children: React.ReactNode; onClose: () => void; label: string; tall?: boolean }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-900/60" onClick={onClose}>
+      <div
+        className={`flex w-full max-w-md flex-col rounded-t-3xl bg-[#f7f8f6] ${tall ? "h-[94vh]" : "max-h-[90vh]"}`}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={label}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function CheckRow({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      onClick={onToggle}
-      className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-neutral-50"
-    >
+    <button type="button" role="checkbox" aria-checked={checked} onClick={onToggle} className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-neutral-50">
       <span
         aria-hidden="true"
-        className={`mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-md border-2 ${
-          checked ? "border-brand bg-brand text-white" : "border-neutral-300"
-        }`}
+        className={`mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-md border-2 ${checked ? "border-brand bg-brand text-white" : "border-neutral-300"}`}
       >
         {checked && (
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3}>
@@ -73,58 +117,558 @@ function CheckRow({ checked, onToggle, children }: { checked: boolean; onToggle:
   );
 }
 
-function OptionSheet({
-  slot,
-  dayLabel,
+function Star({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+      <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Add a food
+
+function AddFoodForm({ cat, onSave, onCancel }: { cat: FoodCat; onSave: (food: Food) => void; onCancel: () => void }) {
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState<FoodCat>(cat);
+  const [serving, setServing] = useState("1");
+  const [unit, setUnit] = useState(cat === "protein" ? "oz" : cat === "fat" ? "tbsp" : "cup");
+  const [p, setP] = useState("");
+  const [c, setC] = useState("");
+  const [fat, setFat] = useState("");
+  const num = (s: string) => Math.max(0, Number(s) || 0);
+  const cal = caloriesOf(num(p), num(c), num(fat));
+  const ok = name.trim().length > 1 && num(serving) > 0;
+
+  function save() {
+    const s = num(serving);
+    const step = unit === "oz" ? 0.5 : unit === "cup" || unit === "cups" ? 0.25 : s >= 2 ? 1 : 0.5;
+    onSave({
+      id: `custom-${Date.now().toString(36)}`,
+      name: name.trim(),
+      cat: category,
+      unit: unit.trim() || "serving",
+      serving: s,
+      step,
+      protein: num(p),
+      carbs: num(c),
+      fat: num(fat),
+      section: category === "protein" ? "meat" : category === "fat" ? "dairy" : "pantry",
+      custom: true,
+    });
+  }
+
+  const field = "font-body focus:border-brand mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-base outline-none";
+  return (
+    <div className="px-4 pb-6">
+      <p className="font-display text-3xl leading-none">Add a food</p>
+      <p className="font-body mt-1 text-sm text-neutral-500">Use the label, or a quick search for the macros. It saves to your list.</p>
+      <label className="font-label mt-3 block text-sm font-semibold text-neutral-700">
+        Name
+        <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ground bison" aria-label="Food name" />
+      </label>
+      <div className="mt-3 grid grid-cols-4 gap-1 rounded-full bg-neutral-200/70 p-1">
+        {(["protein", "carb", "fat", "extra"] as FoodCat[]).map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setCategory(k)}
+            className={`font-label rounded-full py-1.5 text-sm font-bold ${category === k ? "text-brand bg-white shadow-sm" : "text-neutral-600"}`}
+          >
+            {CAT_LABEL[k]}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <label className="font-label text-sm font-semibold text-neutral-700">
+          Serving
+          <input className={field} inputMode="decimal" value={serving} onChange={(e) => setServing(e.target.value)} aria-label="Serving amount" />
+        </label>
+        <label className="font-label text-sm font-semibold text-neutral-700">
+          Unit
+          <input className={field} value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="oz, cup, slice" aria-label="Serving unit" />
+        </label>
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {(
+          [
+            ["Protein (g)", p, setP],
+            ["Carbs (g)", c, setC],
+            ["Fat (g)", fat, setFat],
+          ] as [string, string, (v: string) => void][]
+        ).map(([label, v, set]) => (
+          <label key={label} className="font-label text-sm font-semibold text-neutral-700">
+            {label}
+            <input className={field} inputMode="decimal" value={v} onChange={(e) => set(e.target.value)} aria-label={label} />
+          </label>
+        ))}
+      </div>
+      <p className="font-label mt-2 text-sm font-semibold text-neutral-500">About {cal} calories per serving</p>
+      <button
+        type="button"
+        disabled={!ok}
+        onClick={save}
+        className="font-label bg-brand mt-4 min-h-12 w-full rounded-full text-base font-bold text-white disabled:opacity-40"
+      >
+        Save food
+      </button>
+      <button type="button" onClick={onCancel} className="font-label mt-1 min-h-11 w-full text-sm font-bold text-neutral-500">
+        Back to the list
+      </button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Food picker: All / Recent / Favorites, search, add your own.
+
+function FoodPicker({
+  cat,
+  foods,
+  prefs,
   current,
+  allowNone,
   onPick,
+  onToggleFavorite,
+  onAddFood,
   onClose,
 }: {
-  slot: MealSlot;
-  dayLabel: string;
-  current: string;
-  onPick: (id: string) => void;
+  cat: FoodCat;
+  foods: FoodMap;
+  prefs: FitMealPrefs;
+  current: string | null;
+  allowNone: boolean;
+  onPick: (id: string | null) => void;
+  onToggleFavorite: (id: string) => void;
+  onAddFood: (food: Food) => void;
   onClose: () => void;
 }) {
+  const [view, setView] = useState<"all" | "recent" | "favorites">("all");
+  const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(false);
+  // Extras can be anything; the main three stick to their category.
+  const pool = [...foods.values()].filter((x) => (cat === "extra" ? true : x.cat === cat));
+  const sortExtrasFirst = (list: Food[]) => (cat === "extra" ? [...list.filter((x) => x.cat === "extra"), ...list.filter((x) => x.cat !== "extra")] : list);
+  let list: Food[];
+  if (view === "recent") list = prefs.recents.map((id) => foods.get(id)).filter((x): x is Food => !!x && pool.includes(x));
+  else if (view === "favorites") list = pool.filter((x) => prefs.favorites.includes(x.id));
+  else list = sortExtrasFirst(pool);
+  const query = q.trim().toLowerCase();
+  if (query) list = list.filter((x) => x.name.toLowerCase().includes(query));
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-900/60" onClick={onClose}>
-      <div
-        className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white px-4 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label={`Pick ${SLOT_LABEL[slot].toLowerCase()} for ${dayLabel}`}
-      >
-        <p className="font-label text-sm font-semibold text-neutral-500">{dayLabel}</p>
-        <p className="font-display text-3xl leading-none">{SLOT_LABEL[slot]}</p>
-        <div className="mt-3 space-y-2">
-          {optionsFor(slot).map((o) => {
-            const on = o.id === current;
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => onPick(o.id)}
-                className={`w-full rounded-2xl p-3 text-left ring-1 ${on ? "bg-brand/5 ring-brand" : "bg-white ring-black/[0.08] active:bg-neutral-50"}`}
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-label text-[1.05rem] font-bold">{o.name}</span>
-                  <span className="font-label flex-none text-sm font-semibold text-neutral-500">
-                    {o.protein} g · {o.calories} cal
-                  </span>
-                </div>
-                <p className="font-body mt-0.5 text-sm text-neutral-600">{o.detail}</p>
-                {o.tip && <p className="font-body mt-1 text-xs text-neutral-400">{o.tip}</p>}
-              </button>
-            );
-          })}
+    <Sheet onClose={onClose} label={`Choose ${CAT_LABEL[cat].toLowerCase()}`} tall>
+      {adding ? (
+        <div className="overflow-y-auto pt-5">
+          <AddFoodForm
+            cat={cat}
+            onCancel={() => setAdding(false)}
+            onSave={(food) => {
+              onAddFood(food);
+              setAdding(false);
+              if (cat === "extra" || food.cat === cat) onPick(food.id);
+            }}
+          />
         </div>
-        <button type="button" onClick={onClose} className="font-label mt-3 min-h-12 w-full rounded-full text-base font-bold text-neutral-600">
-          Cancel
-        </button>
+      ) : (
+        <>
+          <div className="flex-none px-4 pt-5">
+            <div className="flex items-baseline justify-between">
+              <p className="font-display text-3xl leading-none">{cat === "extra" ? "Add an extra" : `Choose ${CAT_LABEL[cat].toLowerCase()}`}</p>
+              <button type="button" onClick={onClose} className="font-label text-sm font-bold text-neutral-500">
+                Close
+              </button>
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-1 rounded-full bg-neutral-200/70 p-1" role="tablist">
+              {(
+                [
+                  ["all", "All"],
+                  ["recent", "Recent"],
+                  ["favorites", "Favorites"],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v}
+                  onClick={() => setView(v)}
+                  className={`font-label rounded-full py-2 text-sm font-bold ${view === v ? "text-brand bg-white shadow-sm" : "text-neutral-600"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search"
+              aria-label="Search foods"
+              className="font-body focus:border-brand mt-2 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-base outline-none"
+            />
+          </div>
+          <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+            {allowNone && view === "all" && !query && (
+              <button
+                type="button"
+                onClick={() => onPick(null)}
+                className={`mb-2 w-full rounded-2xl px-4 py-3 text-left ring-1 ${current === null ? "ring-brand bg-brand/5" : "bg-white ring-black/[0.06]"}`}
+              >
+                <span className="font-label text-base font-bold">None</span>
+                <span className="font-body ml-2 text-sm text-neutral-500">skip this one</span>
+              </button>
+            )}
+            {list.length === 0 && (
+              <p className="font-body py-6 text-center text-sm text-neutral-500">
+                {view === "recent" ? "Nothing yet. Foods you pick show up here." : view === "favorites" ? "Tap the star on a food to keep it here." : "No match."}
+              </p>
+            )}
+            <div className="divide-y divide-neutral-100 overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.06]">
+              {list.map((food) => {
+                const fav = prefs.favorites.includes(food.id);
+                return (
+                  <div key={food.id} className={`flex items-center gap-2 pr-2 ${food.id === current ? "bg-brand/5" : ""}`}>
+                    <button type="button" onClick={() => onPick(food.id)} className="min-w-0 flex-1 px-4 py-2.5 text-left active:bg-neutral-50">
+                      <span className="font-label block text-[1.02rem] leading-tight font-bold">
+                        {food.name}
+                        {food.custom && <span className="ml-1.5 text-xs font-semibold text-neutral-400">yours</span>}
+                      </span>
+                      <span className="font-body block text-xs text-neutral-500">
+                        {formatAmount(food, food.serving)}
+                        {food.note ? ` (${food.note})` : ""} · ~{servingCalories(food)} cal · {r(food.protein)}P {r(food.carbs)}C {r(food.fat)}F
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleFavorite(food.id)}
+                      aria-label={fav ? `Remove ${food.name} from favorites` : `Add ${food.name} to favorites`}
+                      className={`flex h-10 w-10 flex-none items-center justify-center rounded-full ${fav ? "text-gold" : "text-neutral-300"}`}
+                    >
+                      <Star on={fav} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="font-label text-brand mt-3 min-h-12 w-full rounded-2xl bg-white text-base font-bold ring-1 ring-black/[0.06]"
+            >
+              + Don't see it? Add a food
+            </button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Meal builder
+
+function Meter({ label, value, target }: { label: string; value: number; target: number }) {
+  const pct = target > 0 ? Math.min(1.3, value / target) : 0;
+  const off = target > 0 ? Math.abs(value - target) / target : 0;
+  const tone = off <= 0.1 ? "bg-brand" : off <= 0.25 ? "bg-gold" : "bg-fit-circuit";
+  return (
+    <div>
+      <div className="flex items-baseline justify-between">
+        <span className="font-label text-sm font-semibold text-neutral-600">{label}</span>
+        <span className="font-label text-sm font-bold">
+          {r(value)}
+          <span className="font-medium text-neutral-400"> / {r(target)}</span>
+        </span>
+      </div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-neutral-100">
+        <div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.min(100, pct * 100)}%` }} />
       </div>
     </div>
   );
 }
+
+function PortionStepper({ food, amount, onChange }: { food: Food; amount: number; onChange: (a: number) => void }) {
+  const btn = "flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-lg font-bold text-neutral-700 active:bg-neutral-200";
+  return (
+    <div className="flex items-center gap-2">
+      <button type="button" className={btn} aria-label={`Less ${food.name}`} onClick={() => onChange(Math.max(food.step, roundToStep(amount - food.step, food.step)))}>
+        −
+      </button>
+      <span className="font-label min-w-[4.5rem] text-center text-base font-bold">{formatAmount(food, amount)}</span>
+      <button type="button" className={btn} aria-label={`More ${food.name}`} onClick={() => onChange(roundToStep(amount + food.step, food.step))}>
+        +
+      </button>
+    </div>
+  );
+}
+
+function MealBuilder({
+  dayIndex,
+  slot,
+  date,
+  initial,
+  target,
+  foods,
+  prefs,
+  onSave,
+  onClose,
+  onPrefs,
+  onAddFood,
+}: {
+  dayIndex: number;
+  slot: MealSlot;
+  date: string;
+  initial: Meal;
+  target: Macros;
+  foods: FoodMap;
+  prefs: FitMealPrefs;
+  onSave: (meal: Meal, copyTo: number[]) => void;
+  onClose: () => void;
+  onPrefs: (next: FitMealPrefs) => void;
+  onAddFood: (food: Food) => void;
+}) {
+  const [meal, setMeal] = useState<Meal>(initial);
+  const [picker, setPicker] = useState<FoodCat | null>(null);
+  const [copyTo, setCopyTo] = useState<number[]>([]);
+  const [balanced, setBalanced] = useState(false);
+  const totals = mealMacros(meal, foods);
+
+  function choose(cat: FoodCat, id: string | null) {
+    if (id) onPrefs({ ...prefs, recents: [id, ...prefs.recents.filter((x) => x !== id)].slice(0, 30) });
+    setBalanced(false);
+    if (cat === "extra") {
+      if (id) setMeal((m) => ({ ...m, extras: [...m.extras.filter((e) => e.id !== id), { id, amount: foods.get(id)!.serving }] }));
+    } else {
+      const key = cat as "protein" | "carb" | "fat";
+      setMeal((m) => ({ ...m, [key]: id ? { id, amount: m[key]?.id === id ? m[key]!.amount : foods.get(id)!.serving } : null }));
+    }
+    setPicker(null);
+  }
+
+  function setAmount(key: "protein" | "carb" | "fat", amount: number) {
+    setBalanced(false);
+    setMeal((m) => (m[key] ? { ...m, [key]: { ...m[key]!, amount } } : m));
+  }
+
+  function setExtraAmount(id: string, amount: number) {
+    setMeal((m) => ({ ...m, extras: m.extras.map((e) => (e.id === id ? { ...e, amount } : e)) }));
+  }
+
+  const row = (key: "protein" | "carb" | "fat") => {
+    const it = meal[key];
+    const food = it ? foods.get(it.id) : null;
+    const m = it ? itemMacros(it, foods) : null;
+    return (
+      <div key={key} className="rounded-2xl bg-white p-3 ring-1 ring-black/[0.06]">
+        <p className="font-label text-sm font-semibold text-neutral-500">{CAT_LABEL[key]}</p>
+        <button
+          type="button"
+          onClick={() => setPicker(key)}
+          className="font-label mt-1 flex min-h-11 w-full items-center justify-between rounded-xl border border-neutral-300 px-3 text-left text-base font-bold"
+          aria-label={`${CAT_LABEL[key]}: ${food?.name ?? "none"}. Tap to change.`}
+        >
+          <span className={food ? "" : "text-neutral-400"}>{food?.name ?? `Choose ${CAT_LABEL[key].toLowerCase()}`}</span>
+          <svg viewBox="0 0 20 20" className="h-4 w-4 text-neutral-400" fill="none" aria-hidden="true">
+            <path d="M5 7.5l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        {food && it && m && (
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <PortionStepper food={food} amount={it.amount} onChange={(a) => setAmount(key, a)} />
+            <span className="font-label text-right text-xs font-semibold text-neutral-500">
+              {r(m.protein)}P {r(m.carbs)}C {r(m.fat)}F
+              <br />
+              {m.calories} cal
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <Sheet onClose={onClose} label={`${SLOT_LABEL[slot]} for ${DAY_NAMES[dayIndex]}`} tall>
+      <div className="flex-none px-4 pt-5">
+        <div className="flex items-baseline justify-between">
+          <div>
+            <p className="font-label text-sm font-semibold text-neutral-500">
+              {DAY_NAMES[dayIndex]} {shortDate(date)}
+            </p>
+            <p className="font-display text-3xl leading-none">{SLOT_LABEL[slot]}</p>
+          </div>
+          <button type="button" onClick={onClose} className="font-label text-sm font-bold text-neutral-500">
+            Cancel
+          </button>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pt-3 pb-4">
+        {row("protein")}
+        {row("carb")}
+        {row("fat")}
+        <div className="rounded-2xl bg-white p-3 ring-1 ring-black/[0.06]">
+          <div className="flex items-baseline justify-between">
+            <p className="font-label text-sm font-semibold text-neutral-500">Extras</p>
+            <span className="font-body text-xs text-neutral-400">Kept as is when you balance</span>
+          </div>
+          {meal.extras.map((e) => {
+            const food = foods.get(e.id);
+            if (!food) return null;
+            return (
+              <div key={e.id} className="mt-2 flex items-center justify-between gap-2">
+                <span className="font-label min-w-0 flex-1 truncate text-[0.98rem] font-bold">{food.name}</span>
+                <PortionStepper food={food} amount={e.amount} onChange={(a) => setExtraAmount(e.id, a)} />
+                <button
+                  type="button"
+                  aria-label={`Remove ${food.name}`}
+                  onClick={() => setMeal((m) => ({ ...m, extras: m.extras.filter((x) => x.id !== e.id) }))}
+                  className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-neutral-400 active:bg-neutral-100"
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })}
+          <button type="button" onClick={() => setPicker("extra")} className="font-label text-brand mt-2 text-sm font-bold">
+            + Add an extra
+          </button>
+        </div>
+
+        <div className="rounded-2xl bg-white p-3 ring-1 ring-black/[0.06]">
+          <div className="flex items-baseline justify-between">
+            <p className="font-label text-sm font-semibold text-neutral-500">This meal vs. target</p>
+            <span className="font-label text-sm font-bold">
+              {totals.calories} <span className="font-medium text-neutral-400">/ {target.calories} cal</span>
+            </span>
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-3">
+            <Meter label="Protein" value={totals.protein} target={target.protein} />
+            <Meter label="Carbs" value={totals.carbs} target={target.carbs} />
+            <Meter label="Fat" value={totals.fat} target={target.fat} />
+          </div>
+          {balanced && <p className="font-body mt-2 text-xs text-neutral-500">Balanced. Nudge any portion with − and + if you like.</p>}
+        </div>
+
+        <div className="rounded-2xl bg-white p-3 ring-1 ring-black/[0.06]">
+          <p className="font-label text-sm font-semibold text-neutral-500">Also use this {SLOT_LABEL[slot].toLowerCase()} on</p>
+          <div className="mt-2 grid grid-cols-7 gap-1">
+            {DAY_NAMES.map((d, i) => {
+              const self = i === dayIndex;
+              const on = self || copyTo.includes(i);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={self}
+                  onClick={() => setCopyTo((c) => (c.includes(i) ? c.filter((x) => x !== i) : [...c, i]))}
+                  className={`font-label rounded-lg py-2 text-xs font-bold ${on ? "bg-brand text-white" : "bg-neutral-100 text-neutral-600"} ${self ? "opacity-60" : ""}`}
+                  aria-pressed={on}
+                >
+                  {d}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-none gap-2 border-t border-black/[0.06] bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          disabled={!meal.protein && !meal.carb && !meal.fat}
+          onClick={() => {
+            setMeal(balanceMeal(meal, target, foods));
+            setBalanced(true);
+          }}
+          className="font-label bg-gold text-brand-dark min-h-12 flex-1 rounded-full text-base font-bold disabled:opacity-40"
+        >
+          Balance
+        </button>
+        <button type="button" onClick={() => onSave(meal, copyTo)} className="font-label bg-brand min-h-12 flex-1 rounded-full text-base font-bold text-white">
+          Save meal
+        </button>
+      </div>
+
+      {picker && (
+        <FoodPicker
+          cat={picker}
+          foods={foods}
+          prefs={prefs}
+          current={picker === "extra" ? null : (meal[picker as "protein" | "carb" | "fat"]?.id ?? null)}
+          allowNone={picker !== "extra"}
+          onPick={(id) => choose(picker, id)}
+          onToggleFavorite={(id) =>
+            onPrefs({ ...prefs, favorites: prefs.favorites.includes(id) ? prefs.favorites.filter((x) => x !== id) : [...prefs.favorites, id] })
+          }
+          onAddFood={onAddFood}
+          onClose={() => setPicker(null)}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Targets
+
+function TargetsSheet({ initial, onSave, onClose }: { initial: DailyTargets; onSave: (t: DailyTargets) => void; onClose: () => void }) {
+  const [t, setT] = useState(initial);
+  const meal = mealTarget(t);
+  const row = (key: keyof DailyTargets, label: string, step: number) => (
+    <div className="flex items-center justify-between py-2">
+      <span className="font-label text-base font-bold">{label}</span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-label={`Less ${label.toLowerCase()}`}
+          onClick={() => setT({ ...t, [key]: Math.max(0, t[key] - step) })}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 text-lg font-bold"
+        >
+          −
+        </button>
+        <input
+          inputMode="numeric"
+          aria-label={`${label} grams`}
+          value={t[key]}
+          onChange={(e) => setT({ ...t, [key]: Math.max(0, Math.min(600, Number(e.target.value.replace(/\D/g, "")) || 0)) })}
+          className="font-label w-16 rounded-xl border border-neutral-300 py-2 text-center text-lg font-bold"
+        />
+        <span className="font-label w-4 text-sm text-neutral-500">g</span>
+        <button
+          type="button"
+          aria-label={`More ${label.toLowerCase()}`}
+          onClick={() => setT({ ...t, [key]: t[key] + step })}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 text-lg font-bold"
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+  return (
+    <Sheet onClose={onClose} label="Daily targets">
+      <div className="overflow-y-auto px-4 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <p className="font-display text-3xl leading-none">Daily targets</p>
+        <p className="font-body mt-1 text-sm text-neutral-500">Set your own. Calories follow from the macros.</p>
+        <div className="mt-3 divide-y divide-neutral-100 rounded-2xl bg-white px-4 ring-1 ring-black/[0.06]">
+          {row("protein", "Protein", 5)}
+          {row("carbs", "Carbs", 5)}
+          {row("fat", "Fat", 5)}
+        </div>
+        <p className="font-label mt-3 text-lg font-bold">{dailyCalories(t).toLocaleString()} calories a day</p>
+        <p className="font-body mt-1 text-sm text-neutral-500">
+          Each meal aims for about {meal.protein}P · {meal.carbs}C · {meal.fat}F ({meal.calories} cal), after ~{dailyCalories(SNACK_ALLOWANCE)} calories of snacks.
+        </p>
+        <button type="button" onClick={() => onSave(t)} className="font-label bg-brand mt-4 min-h-12 w-full rounded-full text-base font-bold text-white">
+          Save targets
+        </button>
+        <button type="button" onClick={onClose} className="font-label mt-1 min-h-11 w-full text-sm font-bold text-neutral-500">
+          Cancel
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------------------
 
 export function FitMealsScreen() {
   const { session } = useAuth();
@@ -133,35 +677,59 @@ export function FitMealsScreen() {
   const thisWeek = weekStart(today);
   const [start, setStart] = useState(thisWeek);
   const [tab, setTab] = useState<Tab>("plan");
+  const [targets, setTargets] = useState<DailyTargets | null>(null);
+  const [prefs, setPrefs] = useState<FitMealPrefs | null>(null);
   const [week, setWeek] = useState<WeekState | null>(null);
   const [copiedFrom, setCopiedFrom] = useState<string | null>(null);
   const [saveError, setSaveError] = useState(false);
-  const [picking, setPicking] = useState<{ day: number; slot: MealSlot } | null>(null);
+  const [editing, setEditing] = useState<{ day: number; slot: MealSlot } | null>(null);
+  const [editingTargets, setEditingTargets] = useState(false);
   const saveSeq = useRef(0);
+
+  const foods = useMemo(() => foodMap((prefs?.customFoods ?? []) as Food[]), [prefs?.customFoods]);
+  const target = mealTarget(targets ?? DEFAULT_TARGETS);
 
   useEffect(() => {
     if (!userId) return;
+    getFitNutritionPlan(userId)
+      .then((plan) =>
+        setTargets(
+          plan && plan.proteinG != null && plan.carbsG != null && plan.fatG != null
+            ? { protein: plan.proteinG, carbs: plan.carbsG, fat: plan.fatG }
+            : DEFAULT_TARGETS
+        )
+      )
+      .catch(() => setTargets(DEFAULT_TARGETS));
+    getFitMealPrefs(userId)
+      .then(setPrefs)
+      .catch(() => setPrefs({ favorites: [], recents: [], customFoods: [], dinnerForTwo: true }));
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || !targets || !prefs) return;
     let cancelled = false;
     setWeek(null);
     setCopiedFrom(null);
+    const fm = foodMap(prefs.customFoods as Food[]);
     getFitMealWeek(userId, start)
       .then(({ row, previous }) => {
         if (cancelled) return;
         if (row) {
-          setWeek({ weekStart: start, plan: normalizeWeek(row.plan), groceryChecked: row.groceryChecked, prepChecked: row.prepChecked });
+          setWeek({ weekStart: start, plan: normalizeWeek(row.plan, fm, targets), groceryChecked: row.groceryChecked, prepChecked: row.prepChecked });
         } else {
-          // A new week starts from last week's picks if there are any.
-          setWeek({ weekStart: start, plan: previous ? normalizeWeek(previous.plan) : defaultWeek(), groceryChecked: [], prepChecked: [] });
+          setWeek({ weekStart: start, plan: previous ? normalizeWeek(previous.plan, fm, targets) : defaultWeek(targets, fm), groceryChecked: [], prepChecked: [] });
           setCopiedFrom(previous ? previous.weekStart : null);
         }
       })
       .catch(() => {
-        if (!cancelled) setWeek({ weekStart: start, plan: defaultWeek(), groceryChecked: [], prepChecked: [] });
+        if (!cancelled) setWeek({ weekStart: start, plan: defaultWeek(targets, fm), groceryChecked: [], prepChecked: [] });
       });
     return () => {
       cancelled = true;
     };
-  }, [userId, start]);
+    // Prefs changes (favorites, recents) shouldn't reload the week.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, start, targets, prefs !== null]);
 
   function update(next: WeekState) {
     setWeek(next);
@@ -173,24 +741,29 @@ export function FitMealsScreen() {
     });
   }
 
-  function pick(day: number, slot: MealSlot, id: string) {
-    if (!week) return;
-    const plan = week.plan.map((d, i) => (i === day ? { ...d, [slot]: id } : d));
-    update({ ...week, plan });
-    setPicking(null);
+  function updatePrefs(next: FitMealPrefs) {
+    setPrefs(next);
+    if (userId) saveFitMealPrefs(userId, next).catch(() => setSaveError(true));
   }
 
-  function toggle(list: "groceryChecked" | "prepChecked", id: string) {
+  function addFood(food: Food) {
+    if (!prefs) return;
+    updatePrefs({ ...prefs, customFoods: [...prefs.customFoods, food], recents: [food.id, ...prefs.recents] });
+  }
+
+  function saveMeal(day: number, slot: MealSlot, meal: Meal, copyTo: number[]) {
     if (!week) return;
-    const cur = week[list];
-    update({ ...week, [list]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
+    const days = new Set([day, ...copyTo]);
+    update({ ...week, plan: week.plan.map((d, i) => (days.has(i) ? { ...d, [slot]: meal } : d)) });
+    setEditing(null);
   }
 
   const weekLabel = start === thisWeek ? "This week" : start === addDaysISO(thisWeek, 7) ? "Next week" : `Week of ${shortDate(start)}`;
+  const t = targets ?? DEFAULT_TARGETS;
 
   return (
     <div className="mx-auto max-w-md px-4 pb-28">
-      <PageHeader kicker="Golfable Fit" title="Meals" sub="Protein first, one carb a meal, no seed oils." />
+      <PageHeader kicker="Golfable Fit" title="Meals" sub="Pick a protein, a carb and a fat. Balance does the portions." />
 
       <div className="mt-4 flex items-center justify-between rounded-2xl bg-white px-2 py-2 ring-1 ring-black/[0.06]">
         <button
@@ -217,6 +790,22 @@ export function FitMealsScreen() {
         </button>
       </div>
 
+      <button
+        type="button"
+        onClick={() => setEditingTargets(true)}
+        className="bg-brand-dark mt-3 flex w-full items-center justify-between rounded-2xl px-4 py-3 text-left text-white"
+        aria-label="Edit daily targets"
+      >
+        <span>
+          <span className="font-label block text-sm font-semibold text-white/60">Daily targets</span>
+          <span className="font-display block text-2xl leading-none tracking-wide">
+            {t.protein}P · {t.carbs}C · {t.fat}F
+          </span>
+          <span className="font-body block text-xs text-white/60">{dailyCalories(t).toLocaleString()} calories</span>
+        </span>
+        <span className="font-label text-gold text-sm font-bold">Edit</span>
+      </button>
+
       <div className="mt-3 grid grid-cols-3 gap-1 rounded-full bg-neutral-200/70 p-1" role="tablist">
         {(
           [
@@ -224,37 +813,34 @@ export function FitMealsScreen() {
             ["groceries", "Groceries"],
             ["prep", "Sunday prep"],
           ] as [Tab, string][]
-        ).map(([t, label]) => (
+        ).map(([k, label]) => (
           <button
-            key={t}
+            key={k}
             type="button"
             role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`font-label rounded-full py-2 text-sm font-bold ${tab === t ? "text-brand bg-white shadow-sm" : "text-neutral-600"}`}
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
+            className={`font-label rounded-full py-2 text-sm font-bold ${tab === k ? "text-brand bg-white shadow-sm" : "text-neutral-600"}`}
           >
             {label}
           </button>
         ))}
       </div>
 
-      {saveError && (
-        <p className="font-body mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">Couldn't save that change. Check your connection; it'll save on your next tap.</p>
-      )}
+      {saveError && <p className="font-body mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">Couldn't save that change. Check your connection and try again.</p>}
 
-      {!week ? (
+      {!week || !prefs ? (
         <div className="mt-4 h-64 animate-pulse rounded-2xl bg-white ring-1 ring-black/[0.06]" />
       ) : tab === "plan" ? (
         <>
           <p className="font-body mt-3 text-sm text-neutral-500">
-            {copiedFrom ? `Started from your week of ${shortDate(copiedFrom)}. ` : ""}Tap a meal to swap it. Groceries and prep update to match.
+            {copiedFrom ? `Started from your week of ${shortDate(copiedFrom)}. ` : ""}Tap a meal to build it.
           </p>
           <div className="mt-3 space-y-3">
             {week.plan.map((day, i) => {
               const date = addDaysISO(start, i);
               const isToday = date === today;
-              const totals = dayTotals(day);
-              const short = totals.protein < PROTEIN_TARGET - 35; // meals land ~150-170; snacks close the gap
+              const totals = dayTotals(day, foods);
               return (
                 <section
                   key={date}
@@ -266,25 +852,26 @@ export function FitMealsScreen() {
                       {DAY_NAMES[i]} <span className="font-medium text-neutral-400">{shortDate(date)}</span>
                       {isToday && <span className="text-brand ml-2 text-sm">Today</span>}
                     </p>
-                    <p className={`font-label text-sm font-semibold ${short ? "text-amber-700" : "text-neutral-500"}`}>
-                      {totals.protein} g protein · {totals.calories.toLocaleString()} cal
-                    </p>
+                    <MacroLine m={totals} className="text-xs" />
                   </div>
                   <div className="divide-y divide-neutral-100">
                     {SLOTS.map((slot) => {
-                      const o = mealOption(day[slot]);
+                      const m = mealMacros(day[slot], foods);
                       return (
                         <button
                           key={slot}
                           type="button"
-                          onClick={() => setPicking({ day: i, slot })}
+                          onClick={() => setEditing({ day: i, slot })}
                           className="flex w-full items-center gap-3 px-4 py-2.5 text-left active:bg-neutral-50"
-                          aria-label={`${DAY_NAMES[i]} ${SLOT_LABEL[slot]}: ${o?.name ?? "pick"}. Tap to change.`}
+                          aria-label={`${DAY_NAMES[i]} ${SLOT_LABEL[slot]}. Tap to build.`}
                         >
                           <span className="font-label w-[4.6rem] flex-none text-sm font-semibold text-neutral-400">{SLOT_LABEL[slot]}</span>
                           <span className="min-w-0 flex-1">
-                            <span className="font-label block text-[1.02rem] leading-tight font-bold">{o?.name}</span>
-                            <span className="font-body block truncate text-xs text-neutral-500">{o?.detail}</span>
+                            <span className="font-label block text-[0.98rem] leading-snug font-bold">{mealSummary(day[slot], foods)}</span>
+                            <span className="font-body block text-xs text-neutral-500">
+                              {r(m.protein)}P · {r(m.carbs)}C · {r(m.fat)}F · {m.calories} cal
+                              {day[slot].extras.length > 0 ? ` · +${day[slot].extras.length} extra${day[slot].extras.length === 1 ? "" : "s"}` : ""}
+                            </span>
                           </span>
                           <ChevronRight className="h-4 w-4 flex-none text-neutral-300" />
                         </button>
@@ -295,27 +882,42 @@ export function FitMealsScreen() {
               );
             })}
           </div>
-          <p className="font-body mt-3 text-xs text-neutral-400">
-            Totals include about 250 calories of snacks. Rough numbers, aimed at ~2,100 calories and {PROTEIN_TARGET} g protein.
-          </p>
+          <p className="font-body mt-3 text-xs text-neutral-400">Day totals include ~{dailyCalories(SNACK_ALLOWANCE)} calories of snacks. Rough numbers for planning.</p>
           <button
             type="button"
-            onClick={() => update({ ...week, plan: defaultWeek() })}
-            className="font-label mt-2 w-full py-2 text-sm font-semibold text-neutral-500"
+            onClick={() => update({ ...week, plan: week.plan.map((d) => ({ breakfast: balanceMeal(d.breakfast, target, foods), lunch: balanceMeal(d.lunch, target, foods), dinner: balanceMeal(d.dinner, target, foods) })) })}
+            className="font-label text-brand mt-3 min-h-12 w-full rounded-2xl bg-white text-base font-bold ring-1 ring-black/[0.06]"
           >
+            Balance every meal this week
+          </button>
+          <button type="button" onClick={() => update({ ...week, plan: defaultWeek(t, foods) })} className="font-label mt-1 w-full py-2 text-sm font-semibold text-neutral-500">
             Reset to the default week
           </button>
         </>
       ) : tab === "groceries" ? (
         (() => {
-          const lines = groceryList(week.plan);
+          const lines = groceryList(week.plan, foods, prefs.dinnerForTwo);
           const all = [...lines.map((l) => `g:${l.key}`), ...SNACK_STAPLES.map((s) => `s:${s}`), ...PANTRY_CHECK.map((p) => `p:${p}`)];
           const left = all.filter((id) => !week.groceryChecked.includes(id)).length;
           return (
             <>
-              <p className="font-body mt-3 text-sm text-neutral-500">
-                From this week's picks. Dinner proteins are for two; her sides aren't on here. {left} left to grab.
-              </p>
+              <div className="mt-3 flex items-center justify-between rounded-2xl bg-white px-4 py-3 ring-1 ring-black/[0.06]">
+                <span>
+                  <span className="font-label block text-base font-bold">Dinner proteins for two</span>
+                  <span className="font-body block text-xs text-neutral-500">Buys extra for your wife. Her sides aren't on here.</span>
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={prefs.dinnerForTwo}
+                  aria-label="Dinner proteins for two"
+                  onClick={() => updatePrefs({ ...prefs, dinnerForTwo: !prefs.dinnerForTwo })}
+                  className={`relative h-7 w-12 flex-none rounded-full transition ${prefs.dinnerForTwo ? "bg-brand" : "bg-neutral-300"}`}
+                >
+                  <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition ${prefs.dinnerForTwo ? "left-[1.375rem]" : "left-0.5"}`} />
+                </button>
+              </div>
+              <p className="font-body mt-3 text-sm text-neutral-500">From this week's meals. {left} left to grab.</p>
               {SECTION_ORDER.map((section) => {
                 const items = lines.filter((l) => l.section === section);
                 if (items.length === 0) return null;
@@ -324,10 +926,10 @@ export function FitMealsScreen() {
                     <h2 className="font-label text-lg font-semibold text-neutral-800">{SECTION_LABEL[section]}</h2>
                     <div className="mt-1.5 divide-y divide-neutral-100 overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.06]">
                       {items.map((l) => (
-                        <CheckRow key={l.key} checked={week.groceryChecked.includes(`g:${l.key}`)} onToggle={() => toggle("groceryChecked", `g:${l.key}`)}>
+                        <CheckRow key={l.key} checked={week.groceryChecked.includes(`g:${l.key}`)} onToggle={() => toggleList("groceryChecked", `g:${l.key}`)}>
                           <span className="flex items-baseline justify-between gap-2">
                             <span className="font-body text-[0.95rem]">{l.name}</span>
-                            <span className="font-label flex-none text-sm font-bold">{l.amount}</span>
+                            <span className="font-label flex-none text-right text-sm font-bold">{l.amount}</span>
                           </span>
                         </CheckRow>
                       ))}
@@ -337,29 +939,21 @@ export function FitMealsScreen() {
               })}
               {[
                 { title: "Snacks (every week)", items: SNACK_STAPLES, prefix: "s:" },
-                { title: "Pantry check (lasts a few weeks)", items: PANTRY_CHECK, prefix: "p:" },
+                { title: "Pantry check", items: PANTRY_CHECK, prefix: "p:" },
               ].map((group) => (
                 <section key={group.title} className="mt-4">
                   <h2 className="font-label text-lg font-semibold text-neutral-800">{group.title}</h2>
                   <div className="mt-1.5 divide-y divide-neutral-100 overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.06]">
-                    {group.items.map((item) => (
-                      <CheckRow
-                        key={item}
-                        checked={week.groceryChecked.includes(group.prefix + item)}
-                        onToggle={() => toggle("groceryChecked", group.prefix + item)}
-                      >
-                        <span className="font-body text-[0.95rem]">{item}</span>
+                    {group.items.map((it) => (
+                      <CheckRow key={it} checked={week.groceryChecked.includes(group.prefix + it)} onToggle={() => toggleList("groceryChecked", group.prefix + it)}>
+                        <span className="font-body text-[0.95rem]">{it}</span>
                       </CheckRow>
                     ))}
                   </div>
                 </section>
               ))}
               {week.groceryChecked.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => update({ ...week, groceryChecked: [] })}
-                  className="font-label mt-3 w-full py-2 text-sm font-semibold text-neutral-500"
-                >
+                <button type="button" onClick={() => update({ ...week, groceryChecked: [] })} className="font-label mt-3 w-full py-2 text-sm font-semibold text-neutral-500">
                   Uncheck everything
                 </button>
               )}
@@ -368,27 +962,51 @@ export function FitMealsScreen() {
         })()
       ) : (
         <>
-          <p className="font-body mt-3 text-sm text-neutral-500">About an hour, mostly hands-off. Covers the week's lunches and quick breakfasts.</p>
+          <p className="font-body mt-3 text-sm text-neutral-500">About an hour, mostly hands-off. Covers the workday lunches.</p>
           <div className="mt-3 divide-y divide-neutral-100 overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.06]">
-            {prepSteps(week.plan).map((step) => (
-              <CheckRow key={step.id} checked={week.prepChecked.includes(step.id)} onToggle={() => toggle("prepChecked", step.id)}>
+            {prepSteps(week.plan, foods).map((step) => (
+              <CheckRow key={step.id} checked={week.prepChecked.includes(step.id)} onToggle={() => toggleList("prepChecked", step.id)}>
                 <span className="font-body text-[0.95rem] leading-snug">{step.text}</span>
               </CheckRow>
             ))}
           </div>
-          <p className="font-body mt-3 text-sm text-neutral-500">Weeknights: one protein from the plan, 15–25 minutes. Reheat a Sunday potato.</p>
+          <p className="font-body mt-3 text-sm text-neutral-500">Weeknights: cook the dinner protein, 15–25 minutes. Reheat a Sunday potato.</p>
         </>
       )}
 
-      {picking && week && (
-        <OptionSheet
-          slot={picking.slot}
-          dayLabel={`${DAY_NAMES[picking.day]} ${shortDate(addDaysISO(start, picking.day))}`}
-          current={week.plan[picking.day][picking.slot]}
-          onPick={(id) => pick(picking.day, picking.slot, id)}
-          onClose={() => setPicking(null)}
+      {editing && week && prefs && (
+        <MealBuilder
+          key={`${editing.day}-${editing.slot}`}
+          dayIndex={editing.day}
+          slot={editing.slot}
+          date={addDaysISO(start, editing.day)}
+          initial={week.plan[editing.day][editing.slot]}
+          target={target}
+          foods={foods}
+          prefs={prefs}
+          onPrefs={updatePrefs}
+          onAddFood={addFood}
+          onSave={(meal, copyTo) => saveMeal(editing.day, editing.slot, meal, copyTo)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {editingTargets && (
+        <TargetsSheet
+          initial={t}
+          onClose={() => setEditingTargets(false)}
+          onSave={(next) => {
+            setTargets(next);
+            setEditingTargets(false);
+            if (userId) saveFitMacroTargets(userId, next).catch(() => setSaveError(true));
+          }}
         />
       )}
     </div>
   );
+
+  function toggleList(list: "groceryChecked" | "prepChecked", id: string) {
+    if (!week) return;
+    const cur = week[list];
+    update({ ...week, [list]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
+  }
 }
