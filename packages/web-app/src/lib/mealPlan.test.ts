@@ -17,7 +17,8 @@ import {
 } from "./mealPlan.ts";
 
 const foods = foodMap();
-const target = mealTarget(DEFAULT_TARGETS);
+// Balance tests use fixed targets so they don't move with the defaults.
+const target = mealTarget({ protein: 190, carbs: 150, fat: 80 });
 
 test("catalog: ids unique, servings sane, the asked-for foods are there", () => {
   const ids = new Set(FOODS.map((f) => f.id));
@@ -88,7 +89,7 @@ test("prep follows the lunches", () => {
   const text = prepSteps(defaultWeek(), foods)
     .map((s) => s.text)
     .join("\n");
-  assert.match(text, /ground beef 93\/7 for lunches/);
+  assert.match(text, /ground beef 96\/4 for lunches/);
   assert.match(text, /Pack 5 lunch containers/);
   assert.match(text, /Bake \d+ potato/);
 });

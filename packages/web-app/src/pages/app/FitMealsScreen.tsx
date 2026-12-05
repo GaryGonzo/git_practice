@@ -783,7 +783,6 @@ const SKIPS: [string, string][] = [
   ["pork", "Pork"],
   ["fish", "Fish"],
   ["shellfish", "Shellfish"],
-  ["lamb", "Lamb"],
   ["pasta", "Pasta & couscous"],
 ];
 
@@ -970,9 +969,23 @@ function PlanWeekSheet({
 // ---------------------------------------------------------------------------
 // Targets
 
+// Carbs / protein / fat, as a share of calories.
+const SPLITS: [number, number, number][] = [
+  [40, 40, 20],
+  [40, 30, 30],
+  [50, 30, 20],
+  [30, 40, 30],
+];
+
 function TargetsSheet({ initial, onSave, onClose }: { initial: DailyTargets; onSave: (t: DailyTargets) => void; onClose: () => void }) {
   const [t, setT] = useState(initial);
+  const [cals, setCals] = useState(() => Math.round(dailyCalories(initial) / 10) * 10);
   const meal = mealTarget(t);
+  const total = dailyCalories(t) || 1;
+  const pct = (g: number, per: number) => Math.round(((g * per) / total) * 100);
+  const applySplit = ([c, p, f]: [number, number, number], kcal = cals) =>
+    setT({ protein: Math.round((kcal * p) / 100 / 4), carbs: Math.round((kcal * c) / 100 / 4), fat: Math.round((kcal * f) / 100 / 9) });
+  const current: [number, number, number] = [pct(t.carbs, 4), pct(t.protein, 4), pct(t.fat, 9)];
   const row = (key: keyof DailyTargets, label: string, step: number) => (
     <div className="flex items-center justify-between py-2">
       <span className="font-label text-base font-bold">{label}</span>
@@ -1013,13 +1026,63 @@ function TargetsSheet({ initial, onSave, onClose }: { initial: DailyTargets; onS
     <Sheet onClose={onClose} label="Daily targets">
       <div className="overflow-y-auto px-4 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <p className="font-display text-3xl leading-none">Daily targets</p>
-        <p className="font-body mt-1 text-sm text-neutral-500">Set your own. Calories follow from the macros.</p>
+        <p className="font-body mt-1 text-sm text-neutral-500">Pick calories and a split, or set each macro yourself.</p>
+        <div className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]">
+          <div className="flex items-center justify-between">
+            <span className="font-label text-base font-bold">Calories</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Fewer calories"
+                onClick={() => setCals(Math.max(1000, cals - 50))}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 text-lg font-bold"
+              >
+                −
+              </button>
+              <input
+                inputMode="numeric"
+                aria-label="Calories a day"
+                value={cals}
+                onChange={(e) => setCals(Math.min(6000, Number(e.target.value.replace(/\D/g, "")) || 0))}
+                className="font-label w-20 rounded-xl border border-neutral-300 py-2 text-center text-lg font-bold"
+              />
+              <button
+                type="button"
+                aria-label="More calories"
+                onClick={() => setCals(cals + 50)}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 text-lg font-bold"
+              >
+                +
+              </button>
+            </div>
+          </div>
+          <p className="font-label mt-3 text-sm font-semibold text-neutral-500">Split · carbs / protein / fat</p>
+          <div className="mt-2 grid grid-cols-4 gap-1.5">
+            {SPLITS.map((sp) => {
+              const on = sp.every((v, i) => Math.abs(v - current[i]) <= 1) && Math.abs(dailyCalories(t) - cals) <= 15;
+              return (
+                <button
+                  key={sp.join("-")}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => applySplit(sp)}
+                  className={`font-label rounded-xl py-2.5 text-sm font-bold ${on ? "bg-brand text-white" : "bg-neutral-100 text-neutral-700"}`}
+                >
+                  {sp.join("/")}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="mt-3 divide-y divide-neutral-100 rounded-2xl bg-white px-4 ring-1 ring-black/[0.06]">
           {row("protein", "Protein", 5)}
           {row("carbs", "Carbs", 5)}
           {row("fat", "Fat", 5)}
         </div>
         <p className="font-label mt-3 text-lg font-bold">{dailyCalories(t).toLocaleString()} calories a day</p>
+        <p className="font-body text-sm text-neutral-500">
+          {current[0]}% carbs · {current[1]}% protein · {current[2]}% fat
+        </p>
         <p className="font-body mt-1 text-sm text-neutral-500">
           Each meal aims for about {meal.protein}P · {meal.carbs}C · {meal.fat}F ({meal.calories} cal), after ~{dailyCalories(SNACK_ALLOWANCE)}{" "}
           calories of snacks.

@@ -87,11 +87,13 @@ const meat = (extra: Partial<Food> = {}): Partial<Food> => ({
 
 export const FOODS: Food[] = [
   // ---------------- Protein ----------------
+  f("ground-beef-96", "Ground beef 96/4", "protein", "oz", 6, 0.5, 44, 0, 8, meat()),
   f("ground-beef-93", "Ground beef 93/7", "protein", "oz", 6, 0.5, 45, 0, 14, meat()),
   f("ground-beef-90", "Ground beef 90/10", "protein", "oz", 6, 0.5, 44, 0, 20, meat()),
   f("ground-beef-85", "Ground beef 85/15", "protein", "oz", 6, 0.5, 43, 0, 25, meat()),
   f("ground-beef-80", "Ground beef 80/20", "protein", "oz", 6, 0.5, 43, 0, 30, meat()),
   f("sirloin", "Sirloin steak", "protein", "oz", 8, 0.5, 64, 0, 18, meat()),
+  f("filet", "Filet mignon", "protein", "oz", 6, 0.5, 46, 0, 13, meat()),
   f("ny-strip", "NY strip steak", "protein", "oz", 8, 0.5, 60, 0, 26, meat()),
   f("ribeye", "Ribeye steak", "protein", "oz", 8, 0.5, 54, 0, 48, meat()),
   f("flank", "Flank steak", "protein", "oz", 8, 0.5, 64, 0, 18, meat()),
@@ -108,11 +110,12 @@ export const FOODS: Food[] = [
     section: "meat",
     buy: { per: 1 / 22, unit: "whole chicken", round: 1 },
   }),
-  f("tri-tip", "Tri-tip", "protein", "oz", 6, 0.5, 46, 0, 16, meat()),
+  f("tri-tip", "Tri-tip, trimmed", "protein", "oz", 6, 0.5, 46, 0, 13, meat()),
   f("brisket", "Brisket flat", "protein", "oz", 6, 0.5, 50, 0, 16, meat({ note: "cooked weight, trimmed" })),
-  f("ground-bison", "Ground bison 90/10", "protein", "oz", 6, 0.5, 42, 0, 16, meat()),
+  f("ground-bison", "Ground bison 93/7", "protein", "oz", 6, 0.5, 43, 0, 13, meat()),
   f("ground-lamb", "Ground lamb", "protein", "oz", 6, 0.5, 42, 0, 33, meat()),
   f("pork-shoulder", "Pork shoulder (pulled or carnitas)", "protein", "oz", 6, 0.5, 44, 0, 20, meat()),
+  f("ground-turkey-99", "Ground turkey 99/1", "protein", "oz", 6, 0.5, 44, 0, 3, meat()),
   f("ground-turkey", "Ground turkey 93/7", "protein", "oz", 6, 0.5, 46, 0, 15, meat()),
   f("pork-chop", "Pork chop, bone-in", "protein", "chop", 1, 1, 31, 0, 10, {
     units: "chops",
@@ -146,6 +149,7 @@ export const FOODS: Food[] = [
     section: "dairy",
     buy: { per: 1 / 12, unit: "dozen", round: 1 },
   }),
+  f("whey", "Whey protein", "protein", "scoop", 1, 0.5, 25, 3, 1.5, { units: "scoops", section: "pantry", buy: { per: 1 / 30, unit: "tubs", round: 1 } }),
   f("egg-whites", "Egg whites", "protein", "cup", 1, 0.25, 26, 2, 0, {
     units: "cups",
     section: "dairy",
@@ -203,6 +207,10 @@ export const FOODS: Food[] = [
     section: "pantry",
     buy: { per: 1 / 3, unit: "cups dry", round: 0.5 },
   }),
+  f("bagel", "Bagel", "carb", "bagel", 1, 0.5, 10, 48, 2, { units: "bagels", section: "pantry", buy: { per: 1 / 6, unit: "bags", round: 1 } }),
+  f("rice-cakes", "Rice cakes", "carb", "cake", 2, 1, 0.5, 7, 0, { units: "cakes", section: "pantry", buy: { per: 1 / 14, unit: "bags", round: 1 } }),
+  f("pancake-mix", "Protein pancake mix", "carb", "cup", 0.5, 0.25, 14, 30, 2, { units: "cups", note: "Kodiak-style", section: "pantry", buy: { per: 1 / 5, unit: "boxes", round: 1 } }),
+  f("cream-of-rice", "Cream of rice", "carb", "cup", 0.25, 0.25, 2, 38, 0, { units: "cups", note: "dry", section: "pantry", buy: { per: 1 / 6, unit: "boxes", round: 1 } }),
   f("oats", "Oats", "carb", "cup", 0.5, 0.25, 5, 27, 3, {
     units: "cups",
     note: "dry",
@@ -346,6 +354,10 @@ export const FOODS: Food[] = [
   f("pickled-onions", "Pickled onions", "extra", "tbsp", 2, 1, 0, 3, 0, {
     section: "pantry",
   }),
+  f("broccoli", "Broccoli", "extra", "cup", 1, 0.5, 3, 6, 0, { units: "cups", section: "produce", buy: { per: 1 / 4, unit: "bags (frozen)", round: 1 } }),
+  f("green-beans", "Green beans", "extra", "cup", 1, 0.5, 2, 7, 0, { units: "cups", section: "produce", buy: { per: 1 / 4, unit: "bags (frozen)", round: 1 } }),
+  f("asparagus", "Asparagus", "extra", "cup", 1, 0.5, 3, 5, 0, { units: "cups", section: "produce", buy: { per: 1 / 3, unit: "bunches", round: 1 } }),
+  f("stir-fry-veg", "Stir-fry vegetables", "extra", "cup", 1, 0.5, 2, 8, 0, { units: "cups", section: "produce", buy: { per: 1 / 4, unit: "bags (frozen)", round: 1 } }),
   f("cucumber", "Cucumber", "extra", "cup", 1, 0.5, 1, 4, 0, {
     units: "cups",
     note: "sliced",
@@ -359,7 +371,7 @@ export const FOODS: Food[] = [
   }),
   f("lemon", "Lemon", "extra", "lemon", 0.5, 0.5, 0, 3, 0, { units: "lemons", section: "produce", buy: { per: 1, unit: "lemons", round: 1 } }),
   f("marinara", "Marinara (olive oil)", "extra", "cup", 0.5, 0.25, 2, 9, 2, { units: "cups", section: "pantry", buy: { per: 1 / 3, unit: "jars", round: 1 } }),
-  f("tzatziki", "Tzatziki", "extra", "cup", 0.25, 0.25, 3, 3, 4, { units: "cups", section: "dairy", buy: { per: 1 / 1.5, unit: "tubs", round: 1 } }),
+  f("tzatziki", "Tzatziki (Greek yogurt)", "extra", "cup", 0.25, 0.25, 4, 3, 2, { units: "cups", section: "dairy", buy: { per: 1 / 1.5, unit: "tubs", round: 1 } }),
   f("bbq-sauce", "BBQ sauce, no corn syrup", "extra", "tbsp", 2, 1, 0, 12, 0, { section: "pantry", buy: { per: 1 / 30, unit: "bottles", round: 1 } }),
   f("kimchi", "Kimchi", "extra", "cup", 0.5, 0.25, 1, 2, 0, { units: "cups", section: "produce", buy: { per: 1 / 2, unit: "jars", round: 1 } }),
   f("coconut-aminos", "Coconut aminos", "extra", "tbsp", 1, 1, 0, 3, 0, { note: "soy-free soy sauce", section: "pantry", buy: { per: 1 / 16, unit: "bottles", round: 1 } }),
@@ -495,10 +507,11 @@ export interface DailyTargets {
   fat: number;
 }
 
+// 40/40/20 of 2,080 calories.
 export const DEFAULT_TARGETS: DailyTargets = {
-  protein: 190,
-  carbs: 150,
-  fat: 80,
+  protein: 208,
+  carbs: 208,
+  fat: 46,
 };
 
 /** Left for snacks each day (a beef stick and a piece of fruit). */
