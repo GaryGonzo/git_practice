@@ -11,7 +11,7 @@ test("every idea balances onto the meal target", () => {
   for (const idea of IDEAS) {
     const m = mealMacros(balanceMeal(ideaMeal(idea, foods), target, foods), foods);
     assert.ok(Math.abs(m.protein - target.protein) <= target.protein * 0.1, `${idea.id} protein ${m.protein}`);
-    assert.ok(m.fat <= target.fat * 1.3, `${idea.id} fat ${m.fat}`);
+    assert.ok(m.fat <= target.fat + 6, `${idea.id} fat ${m.fat}`);
     assert.ok(Math.abs(m.calories - target.calories) <= target.calories * 0.12, `${idea.id} calories ${m.calories}`);
   }
 });
@@ -23,14 +23,14 @@ test("every idea uses real foods", () => {
   }
 });
 
-test("generated weeks land near the daily targets", () => {
+test("generated weeks land near the 40/40/20 targets", () => {
   for (const priority of ["budget", "variety", "new", "quality", "quick"] as const) {
     for (const chef of [1, 2, 3] as const) {
       const week = generateWeek({ ...DEFAULT_ANSWERS, priority, chef, lunches: "mix", breakfasts: "rotate" }, foods, DEFAULT_TARGETS, 3);
       for (const day of week) {
         const t = dayTotals(day, foods);
-        assert.ok(Math.abs(t.protein - 190) <= 15, `${priority}/${chef} protein ${t.protein}`);
-        assert.ok(t.calories > 1850 && t.calories < 2250, `${priority}/${chef} calories ${t.calories}`);
+        assert.ok(Math.abs(t.protein - DEFAULT_TARGETS.protein) <= 15, `${priority}/${chef} protein ${t.protein}`);
+        assert.ok(t.calories > 1850 && t.calories < 2250 && t.fat <= DEFAULT_TARGETS.fat + 15, `${priority}/${chef} calories ${t.calories}`);
       }
     }
   }
