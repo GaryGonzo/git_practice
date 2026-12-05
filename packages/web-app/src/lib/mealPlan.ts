@@ -88,7 +88,7 @@ const meat = (extra: Partial<Food> = {}): Partial<Food> => ({
 export const FOODS: Food[] = [
   // ---------------- Protein ----------------
   f("ground-beef-96", "Ground beef 96/4", "protein", "oz", 6, 0.5, 44, 0, 8, meat()),
-  f("ground-beef-93", "Ground beef 93/7", "protein", "oz", 6, 0.5, 45, 0, 14, meat()),
+  f("ground-beef-93", "Ground beef 93/7", "protein", "oz", 6, 0.5, 46, 0, 15, meat({ note: "cooked weight" })),
   f("ground-beef-90", "Ground beef 90/10", "protein", "oz", 6, 0.5, 44, 0, 20, meat()),
   f("ground-beef-85", "Ground beef 85/15", "protein", "oz", 6, 0.5, 43, 0, 25, meat()),
   f("ground-beef-80", "Ground beef 80/20", "protein", "oz", 6, 0.5, 43, 0, 30, meat()),
@@ -358,6 +358,11 @@ export const FOODS: Food[] = [
   f("green-beans", "Green beans", "extra", "cup", 1, 0.5, 2, 7, 0, { units: "cups", section: "produce", buy: { per: 1 / 4, unit: "bags (frozen)", round: 1 } }),
   f("asparagus", "Asparagus", "extra", "cup", 1, 0.5, 3, 5, 0, { units: "cups", section: "produce", buy: { per: 1 / 3, unit: "bunches", round: 1 } }),
   f("stir-fry-veg", "Stir-fry vegetables", "extra", "cup", 1, 0.5, 2, 8, 0, { units: "cups", section: "produce", buy: { per: 1 / 4, unit: "bags (frozen)", round: 1 } }),
+  f("salad-greens", "Salad greens", "extra", "cup", 2, 1, 1, 3, 0, { units: "cups", section: "produce", buy: { per: 1 / 10, unit: "tubs", round: 1 } }),
+  f("spinach", "Spinach", "extra", "cup", 1, 0.5, 1, 1, 0, { units: "cups", section: "produce", buy: { per: 1 / 8, unit: "bags", round: 1 } }),
+  f("zucchini", "Zucchini", "extra", "cup", 1, 0.5, 1, 4, 0, { units: "cups", section: "produce", buy: { per: 1 / 2, unit: "zucchini", round: 1 } }),
+  f("cauliflower-rice", "Cauliflower rice", "extra", "cup", 1, 0.5, 2, 5, 0, { units: "cups", section: "produce", buy: { per: 1 / 4, unit: "bags (frozen)", round: 1 } }),
+  f("peppers-onions", "Peppers & onions", "extra", "cup", 1, 0.5, 1, 7, 0, { units: "cups", section: "produce", buy: { per: 1 / 2, unit: "peppers + an onion", round: 1 } }),
   f("cucumber", "Cucumber", "extra", "cup", 1, 0.5, 1, 4, 0, {
     units: "cups",
     note: "sliced",
@@ -507,15 +512,17 @@ export interface DailyTargets {
   fat: number;
 }
 
-// 40/40/20 of 2,080 calories.
+// 40/40/20 of 1,900 calories.
 export const DEFAULT_TARGETS: DailyTargets = {
-  protein: 208,
-  carbs: 208,
-  fat: 46,
+  protein: 190,
+  carbs: 190,
+  fat: 42,
 };
 
 /** Left for snacks each day (a beef stick and a piece of fruit). */
-export const SNACK_ALLOWANCE: DailyTargets = { protein: 10, carbs: 20, fat: 7 };
+// Two snacks a day (Greek yogurt, a shake, fruit, rice cakes), so the three
+// meals land around 450-500 calories.
+export const SNACK_ALLOWANCE: DailyTargets = { protein: 40, carbs: 50, fat: 10 };
 
 /** Each meal's share: what's left after snacks, split three ways. */
 export function mealTarget(daily: DailyTargets): Macros {
@@ -784,10 +791,12 @@ export function groceryList(week: WeekPlan, foods: FoodMap, dinnerForTwo: boolea
 
 /** Bought every week no matter the picks. */
 export const SNACK_STAPLES = [
-  "Beef sticks, no seed oils (1 box)",
-  "Fruit for snacks",
-  "Pickles",
-  "Pork rinds or beef chips (fried in their own fat)",
+  "Nonfat Greek yogurt cups (10)",
+  "Whey protein (check the tub)",
+  "Fruit: apples, oranges, berries",
+  "Rice cakes",
+  "Snack veg: baby carrots, cucumbers, snap peas",
+  "Lean jerky or beef sticks",
 ];
 /** Check you still have these; they last a few weeks. */
 export const PANTRY_CHECK = ["Salt", "Taco spices: chili powder, cumin, garlic powder, onion powder, oregano", "Hot sauce"];

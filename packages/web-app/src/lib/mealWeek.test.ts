@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { IDEAS, SKIP_FOODS } from "./mealIdeas";
-import { DEFAULT_TARGETS, balanceMeal, dayTotals, foodMap, ideaMeal, mainItems, mealMacros, mealTarget } from "./mealPlan";
+import { DEFAULT_TARGETS, balanceMeal, dailyCalories, dayTotals, foodMap, ideaMeal, mainItems, mealMacros, mealTarget } from "./mealPlan";
 import { DEFAULT_ANSWERS, EATING_OUT, generateWeek, normalizeAnswers, suggestMeal } from "./mealWeek";
 
 const foods = foodMap();
@@ -30,7 +30,7 @@ test("generated weeks land near the 40/40/20 targets", () => {
       for (const day of week) {
         const t = dayTotals(day, foods);
         assert.ok(Math.abs(t.protein - DEFAULT_TARGETS.protein) <= 15, `${priority}/${chef} protein ${t.protein}`);
-        assert.ok(t.calories > 1850 && t.calories < 2250 && t.fat <= DEFAULT_TARGETS.fat + 15, `${priority}/${chef} calories ${t.calories}`);
+        assert.ok(Math.abs(t.calories - dailyCalories(DEFAULT_TARGETS)) <= 175 && t.fat <= DEFAULT_TARGETS.fat + 15, `${priority}/${chef} calories ${t.calories}`);
       }
     }
   }
