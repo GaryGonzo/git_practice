@@ -2,7 +2,8 @@
 //
 // The library "Plan a new week" and "Swap" pick from. Built for a
 // bodybuilding-style 40/40/20 split (carbs/protein/fat): lean proteins,
-// plenty of rice, potatoes, oats and fruit, fats kept small. Portions are
+// rice, potatoes, oats and fruit, small fats, and plenty of vegetables for
+// volume (Mike Dolce's "earth-grown" plate). Portions are
 // worked out by Balance, so ideas only name the foods.
 //
 // Data only. The generator lives in mealWeek.ts.
@@ -48,7 +49,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["eggs", "egg-whites"],
     carb: ["sourdough"],
     fat: [],
-    extras: [coffee],
+    extras: [coffee, ["spinach"], ["tomatoes", 0.5]],
   },
   {
     id: "b-yogurt-eggs",
@@ -87,7 +88,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["egg-whites", "eggs"],
     carb: ["banana"],
     fat: [],
-    extras: [coffee],
+    extras: [coffee, ["spinach"], ["peppers-onions"]],
   },
   {
     id: "b-smoothie",
@@ -113,7 +114,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["sirloin", "egg-whites"],
     carb: ["potato"],
     fat: [],
-    extras: [coffee],
+    extras: [coffee, ["peppers-onions"]],
   },
   {
     id: "b-breakfast-tacos",
@@ -126,7 +127,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["egg-whites", "eggs"],
     carb: ["corn-tortilla"],
     fat: ["cheddar"],
-    extras: [["salsa"], coffee],
+    extras: [["salsa"], coffee, ["peppers-onions"]],
   },
   {
     id: "b-huevos",
@@ -140,7 +141,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["eggs", "egg-whites"],
     carb: ["corn-tortilla"],
     fat: [],
-    extras: [["salsa", 4], coffee],
+    extras: [["salsa", 4], coffee, ["spinach"]],
   },
   {
     id: "b-shakshuka",
@@ -154,7 +155,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["eggs", "egg-whites"],
     carb: ["sourdough"],
     fat: ["feta"],
-    extras: [["marinara"], coffee],
+    extras: [["marinara"], coffee, ["spinach"]],
   },
   {
     id: "b-greek-plate",
@@ -181,7 +182,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["eggs", "egg-whites"],
     carb: ["sourdough"],
     fat: [],
-    extras: [["marinara"], coffee],
+    extras: [["marinara"], coffee, ["spinach"]],
   },
   {
     id: "b-brisket-hash",
@@ -195,7 +196,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["sirloin", "egg-whites"],
     carb: ["potato"],
     fat: [],
-    extras: [["hot-sauce"], coffee],
+    extras: [["hot-sauce"], coffee, ["peppers-onions"]],
   },
   {
     id: "b-rice-eggs",
@@ -209,7 +210,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["eggs", "egg-whites"],
     carb: ["white-rice"],
     fat: [],
-    extras: [["coconut-aminos"], ["kimchi"], coffee],
+    extras: [["coconut-aminos"], ["kimchi"], coffee, ["spinach"]],
   },
   {
     id: "b-frittata",
@@ -223,7 +224,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["egg-whites", "eggs"],
     carb: ["potato"],
     fat: [],
-    extras: [coffee],
+    extras: [coffee, ["spinach"], ["peppers-onions"]],
   },
 
   {
@@ -263,7 +264,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["egg-whites", "eggs"],
     carb: ["bagel"],
     fat: [],
-    extras: [["hot-sauce"], coffee],
+    extras: [["hot-sauce"], coffee, ["spinach"], ["tomatoes", 0.5]],
   },
   {
     id: "b-cream-rice",
@@ -289,11 +290,11 @@ export const IDEAS: MealIdea[] = [
     chef: 1,
     cost: 1,
     prep: true,
-    how: "Taco-seasoned lean beef over rice. Avocado and salsa go on the day you eat it.",
-    protein: ["ground-beef-96"],
+    how: "Taco-seasoned 93/7 beef over rice with peppers, onions, greens and salsa.",
+    protein: ["ground-beef-93"],
     carb: ["white-rice"],
-    fat: ["avocado"],
-    extras: [["salsa"]],
+    fat: [],
+    extras: [["salsa"], ["peppers-onions"], ["salad-greens"]],
   },
   {
     id: "l-chicken-rice",
@@ -307,7 +308,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["chicken-breast"],
     carb: ["white-rice"],
     fat: [],
-    extras: [["broccoli"], ["pickles"]],
+    extras: [["broccoli"], ["pickles"], ["broccoli", 1.5]],
   },
   {
     id: "l-greek-chicken",
@@ -321,7 +322,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["chicken-breast"],
     carb: ["couscous"],
     fat: ["feta"],
-    extras: [["tzatziki"], ["cucumber", 0.5], ["tomatoes", 0.5]],
+    extras: [["tzatziki"], ["cucumber", 0.5], ["tomatoes", 0.5], ["salad-greens"]],
   },
   {
     id: "l-steak-potato",
@@ -335,7 +336,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["sirloin"],
     carb: ["potato"],
     fat: [],
-    extras: [["green-beans"]],
+    extras: [["green-beans"], ["salad-greens"]],
   },
   {
     id: "l-tuna-melt",
@@ -348,7 +349,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["tuna"],
     carb: ["sourdough"],
     fat: [],
-    extras: [["pickles"]],
+    extras: [["pickles"], ["salad-greens"], ["cucumber"]],
   },
   {
     id: "l-turkey-taco",
@@ -362,7 +363,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["ground-turkey-99"],
     carb: ["white-rice"],
     fat: ["cheddar"],
-    extras: [["pico"]],
+    extras: [["pico"], ["peppers-onions"], ["salad-greens"]],
   },
   {
     id: "l-shrimp-rice",
@@ -375,7 +376,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["shrimp"],
     carb: ["white-rice"],
     fat: ["butter"],
-    extras: [["lemon"]],
+    extras: [["lemon"], ["broccoli", 1.5]],
   },
   {
     id: "l-chicken-orzo",
@@ -389,7 +390,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["chicken-breast"],
     carb: ["orzo"],
     fat: ["parmesan"],
-    extras: [["lemon"], ["tomatoes", 0.5]],
+    extras: [["lemon"], ["tomatoes", 0.5], ["spinach"], ["zucchini"]],
   },
   {
     id: "l-pulled-pork",
@@ -403,7 +404,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["pork-tenderloin"],
     carb: ["white-rice"],
     fat: [],
-    extras: [["bbq-sauce"], ["pickles"], ["pickled-onions"]],
+    extras: [["bbq-sauce"], ["pickles"], ["pickled-onions"], ["salad-greens"]],
   },
   {
     id: "l-korean-beef",
@@ -415,10 +416,10 @@ export const IDEAS: MealIdea[] = [
     fresh: true,
     prep: true,
     how: "Ground beef with garlic, ginger and coconut aminos over rice. Kimchi and cucumber on top.",
-    protein: ["ground-beef-96"],
+    protein: ["ground-beef-93"],
     carb: ["white-rice"],
     fat: [],
-    extras: [["coconut-aminos", 2], ["kimchi"], ["cucumber", 0.5]],
+    extras: [["coconut-aminos", 2], ["kimchi"], ["cucumber", 0.5], ["stir-fry-veg"]],
   },
   {
     id: "l-salmon-bowl",
@@ -431,7 +432,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["salmon", "shrimp"],
     carb: ["white-rice"],
     fat: ["avocado"],
-    extras: [["cucumber", 0.5], ["coconut-aminos"]],
+    extras: [["cucumber", 0.5], ["coconut-aminos"], ["salad-greens"]],
   },
   {
     id: "l-kofta",
@@ -443,10 +444,10 @@ export const IDEAS: MealIdea[] = [
     fresh: true,
     prep: true,
     how: "Lean beef and turkey with cumin and parsley, shaped on skewers and broiled. Couscous, tzatziki, cucumber, tomatoes.",
-    protein: ["ground-beef-96", "ground-turkey-99"],
+    protein: ["ground-beef-93", "ground-turkey-99"],
     carb: ["couscous"],
     fat: [],
-    extras: [["tzatziki"], ["cucumber", 0.5], ["tomatoes", 0.5]],
+    extras: [["tzatziki"], ["cucumber", 0.5], ["tomatoes", 0.5], ["salad-greens"]],
   },
   {
     id: "l-carnitas",
@@ -460,7 +461,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["pork-tenderloin"],
     carb: ["white-rice"],
     fat: [],
-    extras: [["salsa"], ["pickled-onions"]],
+    extras: [["salsa"], ["pickled-onions"], ["peppers-onions"], ["salad-greens"]],
   },
   {
     id: "l-rotisserie",
@@ -473,7 +474,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["roast-chicken", "chicken-breast"],
     carb: ["potato"],
     fat: [],
-    extras: [["pickles"], ["cucumber", 0.5]],
+    extras: [["pickles"], ["cucumber", 0.5], ["salad-greens"]],
   },
 
   {
@@ -485,10 +486,10 @@ export const IDEAS: MealIdea[] = [
     cost: 1,
     prep: true,
     how: "Lean turkey browned with taco or Italian seasoning, roasted sweet potato, green beans. Easy to batch.",
-    protein: ["ground-turkey-99"],
+    protein: ["ground-turkey"],
     carb: ["sweet-potato"],
     fat: [],
-    extras: [["green-beans"]],
+    extras: [["green-beans"], ["zucchini"]],
   },
 
   // ---------------- Dinner ----------------
@@ -503,7 +504,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["sirloin"],
     carb: ["potato"],
     fat: [],
-    extras: [["green-beans"]],
+    extras: [["green-beans"], ["salad-greens"]],
   },
   {
     id: "d-ny-strip",
@@ -516,7 +517,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["filet"],
     carb: ["potato"],
     fat: [],
-    extras: [["asparagus"]],
+    extras: [["asparagus"], ["salad-greens"]],
   },
   {
     id: "d-surf-turf",
@@ -529,7 +530,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["shrimp", "filet"],
     carb: ["potato"],
     fat: [],
-    extras: [["lemon"]],
+    extras: [["lemon"], ["asparagus", 1.5]],
   },
   {
     id: "d-chicken-potatoes",
@@ -542,7 +543,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["chicken-breast"],
     carb: ["potato"],
     fat: [],
-    extras: [["broccoli"]],
+    extras: [["broccoli"], ["zucchini"]],
   },
   {
     id: "d-roast-chicken",
@@ -555,7 +556,10 @@ export const IDEAS: MealIdea[] = [
     protein: ["roast-chicken", "chicken-breast"],
     carb: ["potato"],
     fat: [],
-    extras: [["cucumber", 0.5]],
+    extras: [
+      ["cucumber", 0.5],
+      ["green-beans", 1.5],
+    ],
   },
   {
     id: "d-burgers",
@@ -565,10 +569,10 @@ export const IDEAS: MealIdea[] = [
     chef: 1,
     cost: 1,
     how: "Lean beef smashed thin on a ripping-hot pan, a slice of cheddar on top. Potato wedges at 450°F.",
-    protein: ["ground-beef-96"],
+    protein: ["ground-beef-93"],
     carb: ["potato"],
     fat: ["cheddar"],
-    extras: [["pickles"], ["pickled-onions"]],
+    extras: [["pickles"], ["pickled-onions"], ["salad-greens"], ["tomatoes", 0.5]],
   },
   {
     id: "d-bison",
@@ -582,7 +586,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["ground-bison"],
     carb: ["sweet-potato"],
     fat: [],
-    extras: [["pickles"]],
+    extras: [["pickles"], ["green-beans", 1.5]],
   },
   {
     id: "d-pork-chops",
@@ -595,7 +599,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["pork-tenderloin"],
     carb: ["sweet-potato", "apple"],
     fat: [],
-    extras: [],
+    extras: [["green-beans", 1.5]],
   },
   {
     id: "d-steak-tacos",
@@ -608,7 +612,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["flank"],
     carb: ["corn-tortilla"],
     fat: [],
-    extras: [["pico"], ["pickled-onions"]],
+    extras: [["pico"], ["pickled-onions"], ["peppers-onions"], ["salad-greens"]],
   },
   {
     id: "d-carne-asada",
@@ -621,7 +625,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["flank"],
     carb: ["white-rice"],
     fat: [],
-    extras: [["salsa"]],
+    extras: [["salsa"], ["peppers-onions"], ["salad-greens"]],
   },
   {
     id: "d-chicken-parm",
@@ -634,7 +638,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["chicken-breast"],
     carb: ["pasta"],
     fat: ["mozzarella", "parmesan"],
-    extras: [["marinara"]],
+    extras: [["marinara"], ["zucchini"], ["salad-greens"]],
   },
   {
     id: "d-bolognese",
@@ -644,10 +648,10 @@ export const IDEAS: MealIdea[] = [
     chef: 2,
     cost: 1,
     how: "Brown the beef hard, add marinara, simmer 20 minutes. Over pasta with parmesan.",
-    protein: ["ground-beef-96"],
+    protein: ["ground-beef-93"],
     carb: ["pasta"],
-    fat: ["parmesan"],
-    extras: [["marinara"]],
+    fat: [],
+    extras: [["marinara"], ["zucchini"], ["spinach"]],
   },
   {
     id: "d-meatballs",
@@ -657,10 +661,10 @@ export const IDEAS: MealIdea[] = [
     chef: 2,
     cost: 1,
     how: "Bake meatballs at 425°F for 18 minutes, finish in marinara, mozzarella melted on top.",
-    protein: ["ground-beef-96"],
+    protein: ["ground-beef-93"],
     carb: ["potato"],
-    fat: ["mozzarella"],
-    extras: [["marinara"]],
+    fat: [],
+    extras: [["marinara"], ["zucchini"], ["salad-greens"]],
   },
   {
     id: "d-scampi",
@@ -673,7 +677,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["shrimp"],
     carb: ["orzo"],
     fat: ["parmesan"],
-    extras: [["lemon"]],
+    extras: [["lemon"], ["spinach"], ["zucchini"]],
   },
   {
     id: "d-salmon-rice",
@@ -686,7 +690,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["salmon", "cod"],
     carb: ["white-rice", "honey"],
     fat: [],
-    extras: [["coconut-aminos"], ["broccoli"]],
+    extras: [["coconut-aminos"], ["broccoli"], ["broccoli", 1.5]],
   },
   {
     id: "d-med-salmon",
@@ -699,7 +703,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["salmon", "shrimp"],
     carb: ["couscous"],
     fat: [],
-    extras: [["tomatoes", 0.5], ["asparagus"], ["lemon"]],
+    extras: [["tomatoes", 0.5], ["asparagus"], ["lemon"], ["salad-greens"]],
   },
   {
     id: "d-cod",
@@ -712,7 +716,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["cod"],
     carb: ["white-rice"],
     fat: [],
-    extras: [["lemon"], ["asparagus"]],
+    extras: [["lemon"], ["asparagus"], ["cauliflower-rice"]],
   },
   {
     id: "d-halibut",
@@ -726,7 +730,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["halibut"],
     carb: ["potato"],
     fat: [],
-    extras: [["lemon"]],
+    extras: [["lemon"], ["asparagus", 1.5]],
   },
   {
     id: "d-scallops",
@@ -740,7 +744,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["scallops", "shrimp"],
     carb: ["white-rice"],
     fat: ["parmesan"],
-    extras: [["lemon"]],
+    extras: [["lemon"], ["asparagus", 1.5]],
   },
   {
     id: "d-bbq-chicken",
@@ -753,7 +757,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["chicken-breast"],
     carb: ["sweet-potato"],
     fat: [],
-    extras: [["bbq-sauce"], ["pickles"]],
+    extras: [["bbq-sauce"], ["pickles"], ["green-beans", 1.5]],
   },
   {
     id: "d-pulled-pork",
@@ -766,7 +770,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["pork-tenderloin"],
     carb: ["sweet-potato"],
     fat: [],
-    extras: [["bbq-sauce"], ["pickles"]],
+    extras: [["bbq-sauce"], ["pickles"], ["salad-greens"]],
   },
   {
     id: "d-tri-tip",
@@ -780,7 +784,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["tri-tip"],
     carb: ["potato"],
     fat: [],
-    extras: [["pico"]],
+    extras: [["pico"], ["asparagus", 1.5], ["salad-greens"]],
   },
   {
     id: "d-brisket",
@@ -794,7 +798,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["brisket"],
     carb: ["potato"],
     fat: [],
-    extras: [["bbq-sauce"], ["pickles"], ["pickled-onions"]],
+    extras: [["bbq-sauce"], ["pickles"], ["pickled-onions"], ["green-beans", 1.5]],
   },
   {
     id: "d-greek-chicken",
@@ -807,7 +811,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["chicken-breast"],
     carb: ["potato"],
     fat: ["feta"],
-    extras: [["lemon"]],
+    extras: [["lemon"], ["salad-greens"], ["cucumber"]],
   },
   {
     id: "d-beef-kebabs",
@@ -821,7 +825,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["sirloin"],
     carb: ["white-rice"],
     fat: [],
-    extras: [["tzatziki"], ["tomatoes", 0.5]],
+    extras: [["tzatziki"], ["tomatoes", 0.5], ["peppers-onions"], ["cucumber"]],
   },
   {
     id: "d-teriyaki",
@@ -834,7 +838,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["chicken-breast"],
     carb: ["white-rice", "honey"],
     fat: [],
-    extras: [["coconut-aminos", 2], ["broccoli"]],
+    extras: [["coconut-aminos", 2], ["broccoli"], ["cauliflower-rice"]],
   },
   {
     id: "d-pork-tenderloin",
@@ -848,7 +852,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["pork-tenderloin"],
     carb: ["white-rice"],
     fat: ["butter"],
-    extras: [["coconut-aminos"], ["kimchi"]],
+    extras: [["coconut-aminos"], ["kimchi"], ["stir-fry-veg"]],
   },
   {
     id: "d-bulgogi",
@@ -862,7 +866,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["flank"],
     carb: ["white-rice"],
     fat: [],
-    extras: [["coconut-aminos", 2], ["kimchi"], ["cucumber", 0.5]],
+    extras: [["coconut-aminos", 2], ["kimchi"], ["cucumber", 0.5], ["spinach"]],
   },
   {
     id: "d-stir-fry",
@@ -875,7 +879,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["chicken-breast"],
     carb: ["white-rice"],
     fat: [],
-    extras: [["stir-fry-veg"], ["coconut-aminos", 2]],
+    extras: [["stir-fry-veg"], ["coconut-aminos", 2], ["broccoli"]],
   },
   {
     id: "d-turkey-tacos",
@@ -888,7 +892,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["ground-turkey-99"],
     carb: ["corn-tortilla"],
     fat: ["cheddar"],
-    extras: [["pico"], ["salsa"]],
+    extras: [["pico"], ["salsa"], ["peppers-onions"], ["salad-greens"]],
   },
   {
     id: "d-fajita-bowl",
@@ -901,7 +905,7 @@ export const IDEAS: MealIdea[] = [
     protein: ["chicken-breast"],
     carb: ["white-rice"],
     fat: [],
-    extras: [["stir-fry-veg"], ["salsa"]],
+    extras: [["stir-fry-veg"], ["salsa"], ["salad-greens"]],
   },
 ];
 

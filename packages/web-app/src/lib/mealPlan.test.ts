@@ -31,7 +31,8 @@ test("catalog: ids unique, servings sane, the asked-for foods are there", () => 
 });
 
 test("meal target: what's left after snacks, split three ways", () => {
-  assert.deepEqual([target.protein, target.carbs, target.fat], [60, 43, 24]);
+  // (190 - 40) / 3, (150 - 50) / 3, (80 - 10) / 3
+  assert.deepEqual([target.protein, target.carbs, target.fat], [50, 33, 23]);
 });
 
 test("balance lands a steak-and-potato dinner near the target", () => {
@@ -89,7 +90,7 @@ test("prep follows the lunches", () => {
   const text = prepSteps(defaultWeek(), foods)
     .map((s) => s.text)
     .join("\n");
-  assert.match(text, /ground beef 96\/4 for lunches/);
+  assert.match(text, /ground beef 93\/7 for lunches/);
   assert.match(text, /Pack 5 lunch containers/);
   assert.match(text, /Bake \d+ potato/);
 });
