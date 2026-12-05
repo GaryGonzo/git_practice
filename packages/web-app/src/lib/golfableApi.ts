@@ -3760,3 +3760,71 @@ export async function saveFitMacroTargets(userId: string, t: { protein: number; 
   const { error } = await supabase.from("fit_nutrition_plans").upsert(payload, { onConflict: "user_id" });
   if (error) throw error;
 }
+
+// ---------------------------------------------------------------------------
+// Golfable Fuel recipe book: the player's photos, notes, favorites and
+// made-count per built-in recipe. Photos sit in the private recipe-photos
+// bucket under <user_id>/ and are read through short-lived signed URLs.
+
+export interface FitRecipeNote {
+  recipeId: string;
+  photoPath: string | null;
+  notes: string;
+  favorite: boolean;
+  madeCount: number;
+}
+
+export async function getFitRecipeNotes(userId: string): Promise<FitRecipeNote[]> {
+  const { data, error } = await supabase
+    .from("fit_recipe_notes")
+    .select("recipe_id, photo_path, notes, favorite, made_count")
+    .eq("user_id", userId);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    recipeId: r.recipe_id as string,
+    photoPath: (r.photo_path as string | null) ?? null,
+    notes: (r.notes as string) ?? "",
+    favorite: !!r.favorite,
+    madeCount: (r.made_count as number) ?? 0,
+  }));
+}
+
+export async function saveFitRecipeNote(userId: string, note: FitRecipeNote): Promise<void> {
+  const { error } = await supabase.from("fit_recipe_notes").upsert(
+    {
+      user_id: userId,
+      recipe_id: note.recipeId,
+      photo_path: note.photoPath,
+      notes: note.notes.slice(0, 2000),
+      favorite: note.favorite,
+      made_count: Math.max(0, Math.round(note.madeCount)),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,recipe_id" },
+  );
+  if (error) throw error;
+}
+
+/** Uploads a new photo for a recipe (a fresh name each time, so no stale cache) and removes the old one. */
+export async function uploadRecipePhoto(userId: string, recipeId: string, photo: Blob, oldPath: string | null): Promise<string> {
+  const path = `${userId}/${recipeId}-${Date.now()}.jpg`;
+  const { error } = await supabase.storage.from("recipe-photos").upload(path, photo, { contentType: "image/jpeg", upsert: false });
+  if (error) throw error;
+  if (oldPath && oldPath.startsWith(`${userId}/`)) await supabase.storage.from("recipe-photos").remove([oldPath]);
+  return path;
+}
+
+export async function removeRecipePhoto(userId: string, path: string): Promise<void> {
+  if (!path.startsWith(`${userId}/`)) return;
+  const { error } = await supabase.storage.from("recipe-photos").remove([path]);
+  if (error) throw error;
+}
+
+export async function getRecipePhotoUrls(paths: string[]): Promise<Record<string, string>> {
+  if (paths.length === 0) return {};
+  const { data, error } = await supabase.storage.from("recipe-photos").createSignedUrls(paths, 3600);
+  if (error || !data) return {};
+  const out: Record<string, string> = {};
+  for (const d of data) if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
+  return out;
+}

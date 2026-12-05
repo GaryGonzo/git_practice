@@ -170,6 +170,11 @@ export const FOODS: Food[] = [
     section: "dairy",
     buy: { per: 1 / 2, unit: "tubs", round: 1 },
   }),
+  f("turkey-deli", "Deli turkey", "protein", "oz", 2, 1, 10, 1, 1, { section: "meat", buy: { per: 1 / 8, unit: "packs", round: 1 } }),
+  f("jerky", "Lean beef jerky", "protein", "oz", 1, 0.5, 11, 5, 1, { section: "pantry", buy: { per: 1 / 3, unit: "bags", round: 1 } }),
+  f("cottage-cheese-lowfat", "Cottage cheese 2%", "protein", "cup", 0.5, 0.25, 13, 5, 2.5, { units: "cups", section: "dairy", buy: { per: 1 / 2, unit: "tubs", round: 1 } }),
+  f("string-cheese", "Light string cheese", "protein", "stick", 1, 1, 6, 1, 2.5, { units: "sticks", section: "dairy", buy: { per: 1 / 12, unit: "packs", round: 1 } }),
+  f("edamame", "Edamame, shelled", "protein", "cup", 0.5, 0.25, 9, 7, 4, { units: "cups", section: "produce", buy: { per: 1 / 3, unit: "bags (frozen)", round: 1 } }),
   f("beef-stick", "Beef stick", "protein", "stick", 1, 1, 9, 1, 7, {
     units: "sticks",
     section: "pantry",
@@ -275,6 +280,10 @@ export const FOODS: Food[] = [
   f("maple-syrup", "Maple syrup", "carb", "tbsp", 1, 0.5, 0, 13, 0, {
     section: "pantry",
   }),
+  f("skim-milk", "Skim milk", "carb", "cup", 1, 0.25, 8, 12, 0, { units: "cups", section: "dairy", buy: { per: 1 / 16, unit: "gallons", round: 1 } }),
+  f("black-beans", "Black beans", "carb", "cup", 0.5, 0.25, 7, 20, 0.5, { units: "cups", section: "pantry", buy: { per: 1 / 1.5, unit: "cans", round: 1 } }),
+  f("popcorn", "Popcorn, air-popped", "carb", "cup", 3, 1, 1, 6, 0.3, { units: "cups", section: "pantry", buy: { per: 1 / 30, unit: "bags of kernels", round: 1 } }),
+  f("cherries", "Cherries, frozen", "carb", "cup", 1, 0.25, 1, 25, 0, { units: "cups", section: "produce", buy: { per: 1 / 3, unit: "bags (frozen)", round: 1 } }),
   f("whole-milk", "Whole milk", "carb", "cup", 1, 0.25, 8, 12, 8, {
     units: "cups",
     section: "dairy",
@@ -363,6 +372,13 @@ export const FOODS: Food[] = [
   f("zucchini", "Zucchini", "extra", "cup", 1, 0.5, 1, 4, 0, { units: "cups", section: "produce", buy: { per: 1 / 2, unit: "zucchini", round: 1 } }),
   f("cauliflower-rice", "Cauliflower rice", "extra", "cup", 1, 0.5, 2, 5, 0, { units: "cups", section: "produce", buy: { per: 1 / 4, unit: "bags (frozen)", round: 1 } }),
   f("peppers-onions", "Peppers & onions", "extra", "cup", 1, 0.5, 1, 7, 0, { units: "cups", section: "produce", buy: { per: 1 / 2, unit: "peppers + an onion", round: 1 } }),
+  f("almond-milk", "Almond milk, unsweetened", "extra", "cup", 1, 0.5, 1, 1, 2.5, { units: "cups", section: "dairy", buy: { per: 1 / 8, unit: "cartons", round: 1 } }),
+  f("pb-powder", "Powdered peanut butter", "extra", "tbsp", 2, 1, 3, 2.5, 0.75, { section: "pantry", buy: { per: 1 / 30, unit: "jars", round: 1 } }),
+  f("cocoa", "Cocoa powder", "extra", "tbsp", 1, 1, 1, 3, 0.5, { section: "pantry", buy: { per: 1 / 40, unit: "tubs", round: 1 } }),
+  f("cold-brew", "Cold brew coffee", "extra", "cup", 1, 0.5, 0, 0, 0, { units: "cups", section: "pantry", buy: { per: 1 / 8, unit: "cartons", round: 1 } }),
+  f("hummus", "Hummus", "extra", "tbsp", 2, 1, 2, 4, 3, { section: "dairy", buy: { per: 1 / 16, unit: "tubs", round: 1 } }),
+  f("crushed-tomatoes", "Crushed tomatoes", "extra", "cup", 0.5, 0.25, 2, 9, 0, { units: "cups", section: "pantry", buy: { per: 1 / 3.5, unit: "28 oz cans", round: 1 } }),
+  f("carrots", "Baby carrots", "extra", "cup", 1, 0.5, 1, 12, 0, { units: "cups", section: "produce", buy: { per: 1 / 6, unit: "bags", round: 1 } }),
   f("cucumber", "Cucumber", "extra", "cup", 1, 0.5, 1, 4, 0, {
     units: "cups",
     note: "sliced",
@@ -439,6 +455,8 @@ export interface Meal {
   name?: string;
   /** The idea it came from, for swaps and how-to notes. */
   idea?: string;
+  /** The recipe-book recipe it came from. */
+  recipe?: string;
   protein: MealItem[];
   carb: MealItem[];
   fat: MealItem[];
@@ -704,6 +722,7 @@ function cleanMeal(x: unknown, foods: FoodMap): Meal | null {
   return {
     ...(typeof m.name === "string" && m.name ? { name: m.name.slice(0, 80) } : {}),
     ...(typeof m.idea === "string" && m.idea ? { idea: m.idea } : {}),
+    ...(typeof m.recipe === "string" && m.recipe ? { recipe: m.recipe } : {}),
     protein: group(m.protein, "protein"),
     carb: group(m.carb, "carb"),
     fat: group(m.fat, "fat"),

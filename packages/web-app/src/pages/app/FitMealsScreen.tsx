@@ -50,6 +50,8 @@ import {
   type WeekPlan,
 } from "../../lib/mealPlan";
 import { IDEA_MAP, type Cuisine } from "../../lib/mealIdeas";
+import { METHOD_LABEL, RECIPE_MAP } from "../../lib/recipes";
+import { RecipesTab } from "./FuelRecipes";
 import { DEFAULT_ANSWERS, EATING_OUT, generateWeek, normalizeAnswers, suggestMeal, type Priority, type WeekAnswers } from "../../lib/mealWeek";
 import { ChevronLeft, ChevronRight, PageHeader } from "../../components/ui";
 
@@ -61,7 +63,7 @@ import { ChevronLeft, ChevronRight, PageHeader } from "../../components/ui";
 // "Balance" sets the portions to hit the meal's share of the daily targets.
 // Groceries and Sunday prep are worked out from the picks.
 
-type Tab = "plan" | "groceries" | "prep";
+type Tab = "plan" | "recipes" | "groceries" | "prep";
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 interface WeekState {
@@ -489,6 +491,7 @@ function MealBuilder({
   const [meal, setMeal] = useState<Meal>(initial);
   const [offered, setOffered] = useState<string[]>(initial.idea ? [initial.idea] : []);
   const idea = meal.idea ? IDEA_MAP.get(meal.idea) : undefined;
+  const fromBook = meal.recipe ? RECIPE_MAP.get(meal.recipe) : undefined;
 
   function swap() {
     const next = onSuggest(offered);
@@ -634,7 +637,7 @@ function MealBuilder({
           <div className="min-w-0 flex-1">
             <p className="font-label text-lg leading-tight font-bold">{meal.name ?? "Your own meal"}</p>
             <p className="font-body mt-0.5 text-xs leading-snug text-white/70">
-              {idea ? idea.how : "Pick foods below, or swap for one of our meal ideas."}
+              {idea ? idea.how : fromBook ? `From your recipe book. ${fromBook.minutes} min, ${METHOD_LABEL[fromBook.method].toLowerCase()}.` : "Pick foods below, or swap for one of our meal ideas."}
             </p>
           </div>
           <button
@@ -1303,12 +1306,13 @@ export function FitMealsScreen() {
         <span className="font-label text-gold text-sm font-bold">Edit</span>
       </button>
 
-      <div className="mt-3 grid grid-cols-3 gap-1 rounded-full bg-neutral-200/70 p-1" role="tablist">
+      <div className="mt-3 grid grid-cols-4 gap-1 rounded-full bg-neutral-200/70 p-1" role="tablist">
         {(
           [
             ["plan", "Plan"],
+            ["recipes", "Recipes"],
             ["groceries", "Groceries"],
-            ["prep", "Sunday prep"],
+            ["prep", "Prep"],
           ] as [Tab, string][]
         ).map(([k, label]) => (
           <button
@@ -1439,6 +1443,17 @@ export function FitMealsScreen() {
             Reset to the default week
           </button>
         </>
+      ) : tab === "recipes" ? (
+        <RecipesTab
+          userId={userId}
+          foods={foods}
+          weekLabel={weekLabel}
+          onUse={(day, slot, meal) => {
+            saveMeal(day, slot, meal, []);
+            setTab("plan");
+            window.scrollTo({ top: 0 });
+          }}
+        />
       ) : tab === "groceries" ? (
         (() => {
           const lines = groceryList(week.plan, foods, prefs.dinnerForTwo);
