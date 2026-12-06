@@ -25,6 +25,7 @@ import {
   foodMap,
   formatAmount,
   groceryList,
+  groceryShareText,
   itemMacros,
   mealMacros,
   mealSummary,
@@ -104,6 +105,14 @@ function storeAnswers(a: WeekAnswers) {
   } catch {
     // Private mode or storage blocked: fine.
   }
+}
+
+function ShareIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
+    </svg>
+  );
 }
 
 function SwapIcon({ className = "h-4 w-4" }: { className?: string }) {
@@ -1125,6 +1134,7 @@ export function FitMealsScreen() {
   } | null>(null);
   const [editingTargets, setEditingTargets] = useState(false);
   const [planning, setPlanning] = useState(false);
+  const [shared, setShared] = useState<"copied" | null>(null);
   const [answers, setAnswers] = useState<WeekAnswers>(loadAnswers);
   const [justPlanned, setJustPlanned] = useState(false);
   // Ideas already offered per meal, so repeated swaps keep moving.
@@ -1231,6 +1241,25 @@ export function FitMealsScreen() {
       plan: week.plan.map((d, i) => (days.has(i) ? { ...d, [slot]: meal } : d)),
     });
     setEditing(null);
+  }
+
+  // Phone share sheet (Messages, email…) when there is one; otherwise copy.
+  async function shareList(text: string) {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Grocery list", text });
+        return;
+      }
+    } catch (e) {
+      if ((e as Error)?.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setShared("copied");
+      window.setTimeout(() => setShared(null), 4000);
+    } catch {
+      window.prompt("Copy the list:", text);
+    }
   }
 
   function swapMeal(day: number, slot: MealSlot) {
@@ -1479,7 +1508,24 @@ export function FitMealsScreen() {
                   />
                 </button>
               </div>
-              <p className="font-body mt-3 text-sm text-neutral-500">From this week's meals. {left} left to grab.</p>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <p className="font-body text-sm text-neutral-500">From this week's meals. {left} left to grab.</p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    shareList(
+                      groceryShareText(`Grocery list · week of ${shortDate(start)}`, lines, week.groceryChecked, SNACK_STAPLES, PANTRY_CHECK),
+                    )
+                  }
+                  className="font-label bg-brand flex min-h-10 flex-none items-center gap-1.5 rounded-full px-4 text-sm font-bold text-white"
+                >
+                  <ShareIcon />
+                  {shared === "copied" ? "Copied" : "Share"}
+                </button>
+              </div>
+              {shared === "copied" && (
+                <p className="font-body mt-1 text-right text-xs text-neutral-500">List copied. Paste it into a text to send it.</p>
+              )}
               {SECTION_ORDER.map((section) => {
                 const items = lines.filter((l) => l.section === section);
                 if (items.length === 0) return null;
