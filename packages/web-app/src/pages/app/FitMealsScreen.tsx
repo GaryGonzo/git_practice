@@ -494,7 +494,7 @@ function MealBuilder({
   onClose: () => void;
   onPrefs: (next: FitMealPrefs) => void;
   onAddFood: (food: Food) => void;
-  /** Another idea for this meal, skipping the ones listed. */
+  /** Another idea for this meal, skipping the ones listed. Saved to the plan as it's offered. */
   onSuggest: (skip: string[]) => Meal | null;
 }) {
   const [meal, setMeal] = useState<Meal>(initial);
@@ -502,12 +502,16 @@ function MealBuilder({
   const idea = meal.idea ? IDEA_MAP.get(meal.idea) : undefined;
   const fromBook = meal.recipe ? RECIPE_MAP.get(meal.recipe) : undefined;
 
+  // A swap saves to the plan right away (like the swap button on the row),
+  // so closing the sheet afterwards never loses it.
+  const [swapped, setSwapped] = useState(false);
   function swap() {
     const next = onSuggest(offered);
     if (!next) return;
     setOffered((o) => (next.idea ? [...o, next.idea] : o));
     setMeal(next);
     setBalanced(true);
+    setSwapped(true);
   }
   // Which group the picker is for, and the pick it replaces (none = add another).
   const [picker, setPicker] = useState<{
@@ -636,8 +640,8 @@ function MealBuilder({
             </p>
             <p className="font-display text-3xl leading-none">{SLOT_LABEL[slot]}</p>
           </div>
-          <button type="button" onClick={onClose} className="font-label text-sm font-bold text-neutral-500">
-            Cancel
+          <button type="button" onClick={onClose} className={`font-label text-sm font-bold ${swapped ? "text-brand" : "text-neutral-500"}`}>
+            {swapped ? "Done" : "Cancel"}
           </button>
         </div>
       </div>
@@ -1611,7 +1615,11 @@ export function FitMealsScreen() {
           onPrefs={updatePrefs}
           onAddFood={addFood}
           onSave={(meal, copyTo) => saveMeal(editing.day, editing.slot, meal, copyTo)}
-          onSuggest={(skip) => suggestMeal(week.plan, editing.day, editing.slot, answers, foods, targets ?? DEFAULT_TARGETS, skip)}
+          onSuggest={(skip) => {
+            const next = suggestMeal(week.plan, editing.day, editing.slot, answers, foods, targets ?? DEFAULT_TARGETS, skip);
+            if (next) update({ ...week, plan: week.plan.map((d, i) => (i === editing.day ? { ...d, [editing.slot]: next } : d)) });
+            return next;
+          }}
           onClose={() => setEditing(null)}
         />
       )}
