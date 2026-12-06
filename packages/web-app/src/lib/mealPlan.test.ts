@@ -8,6 +8,7 @@ import {
   FOODS,
   formatAmount,
   groceryList,
+  groceryShareText,
   mealMacros,
   mealTarget,
   normalizeWeek,
@@ -168,4 +169,15 @@ test("amounts read naturally", () => {
   assert.equal(formatAmount(foods.get("white-rice")!, 1.5), "1½ cups");
   assert.equal(formatAmount(foods.get("eggs")!, 3), "3 eggs");
   assert.equal(formatAmount(foods.get("sirloin")!, 7.5), "7½ oz");
+});
+
+test("shared grocery list leaves out what's checked off", () => {
+  const lines = groceryList(defaultWeek(), foods, true);
+  const first = lines[0];
+  const text = groceryShareText("Grocery list", lines, [`g:${first.key}`, "s:Rice cakes"], ["Rice cakes", "Fruit"], ["Salt"]);
+  assert.ok(text.startsWith("Grocery list\n"));
+  assert.ok(!text.includes(`• ${first.name}:`), "checked item is gone");
+  assert.ok(text.includes(`• ${lines[1].name}: ${lines[1].amount}`));
+  assert.ok(text.includes("SNACKS\n• Fruit") && !text.includes("Rice cakes"));
+  assert.ok(text.includes("CHECK THE PANTRY\n• Salt"));
 });

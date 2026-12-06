@@ -770,6 +770,27 @@ export interface GroceryLine {
   amount: string;
 }
 
+/**
+ * The grocery list as plain text for sharing (Messages, email, notes).
+ * Leaves out anything already checked off; `checked` uses the screen's
+ * ids (g:<key>, s:<snack>, p:<pantry>).
+ */
+export function groceryShareText(title: string, lines: GroceryLine[], checked: string[], snacks: string[], pantry: string[]): string {
+  const done = new Set(checked);
+  const out: string[] = [title];
+  for (const section of SECTION_ORDER) {
+    const items = lines.filter((l) => l.section === section && !done.has(`g:${l.key}`));
+    if (items.length === 0) continue;
+    out.push("", SECTION_LABEL[section].toUpperCase(), ...items.map((l) => `• ${l.name}: ${l.amount}`));
+  }
+  const snackLeft = snacks.filter((x) => !done.has(`s:${x}`));
+  if (snackLeft.length) out.push("", "SNACKS", ...snackLeft.map((x) => `• ${x}`));
+  const pantryLeft = pantry.filter((x) => !done.has(`p:${x}`));
+  if (pantryLeft.length) out.push("", "CHECK THE PANTRY", ...pantryLeft.map((x) => `• ${x}`));
+  if (out.length === 1) out.push("", "All picked up. Nothing left to grab.");
+  return out.join("\n");
+}
+
 function roundUp(n: number, step: number): number {
   return Math.ceil(n / step - 1e-9) * step;
 }
