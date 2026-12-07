@@ -651,6 +651,7 @@ const BG: Record<Recipe["cat"], [string, string]> = {
   dinner: ["#e9ddd0", "#d6c2ab"],
   snack: ["#f6e0d6", "#ecc4b2"],
   shake: ["#e4e0f3", "#c9c1e8"],
+  creami: ["#d9eef0", "#b7dde2"],
 };
 
 export function RecipeArt({ recipe, className = "" }: { recipe: Recipe; className?: string }) {
@@ -662,7 +663,60 @@ export function RecipeArt({ recipe, className = "" }: { recipe: Recipe; classNam
   const H = 300;
   const parts: ReactElement[] = [];
 
-  if (recipe.cat === "shake") {
+  if (recipe.cat === "creami") {
+    // A bowl of scoops in the pint's color, toppings on top, the pint behind.
+    const ids = recipe.items.map(([fid]) => fid);
+    const col = ids.includes("oreo")
+      ? "#f3efe6"
+      : ids.includes("mango")
+        ? "#f8bd4a"
+        : ids.includes("berries")
+          ? "#f2a3b3"
+          : ids.includes("cold-brew")
+            ? "#b08463"
+            : ids.includes("cocoa")
+              ? "#7a4b30"
+              : "#f3e7c9";
+    const shade = ids.includes("cocoa") && !ids.includes("cold-brew") ? "#5e3622" : "#00000022";
+    parts.push(
+      <g key="pint">
+        <rect x={262} y={58} width={78} height={104} rx={10} fill="#ffffff" stroke={OUT} strokeWidth={2.5} />
+        <rect x={258} y={50} width={86} height={18} rx={6} fill="#1F4D36" />
+        <rect x={274} y={92} width={54} height={30} rx={4} fill={col} opacity={0.85} />
+        <text x={301} y={142} textAnchor="middle" fontSize={11} fontWeight={700} fill="#1F4D36" fontFamily="sans-serif">
+          PINT
+        </text>
+      </g>,
+      <g key="bowl">
+        <ellipse cx={180} cy={268} rx={120} ry={12} fill="#00000020" />
+        {[
+          [130, 160],
+          [205, 150],
+          [168, 112],
+        ].map(([x, y], i) => (
+          <g key={i}>
+            <path d={blob(r, x, y, 46, 10, 0.18)} fill={col} stroke={OUT} strokeWidth={2.5} />
+            <path d={`M${x - 30},${y + 20} q10,10 20,0 t20,0 t20,0`} stroke={shade} strokeWidth={3} fill="none" />
+            <circle cx={x - 16} cy={y - 16} r={8} fill="#ffffff" opacity={0.45} />
+          </g>
+        ))}
+        <path d="M60,170 L300,170 Q290,262 180,262 Q70,262 60,170 Z" fill="#ffffff" stroke={OUT} strokeWidth={3} />
+        <path d="M60,170 L300,170" stroke="#1F4D36" strokeWidth={6} opacity={0.5} />
+        <path d="M84,196 Q180,214 276,196" stroke="#C6A64B" strokeWidth={4} fill="none" opacity={0.7} />
+      </g>,
+    );
+    if (ids.includes("oreo"))
+      [
+        [150, 120],
+        [196, 108],
+        [120, 150],
+        [214, 148],
+        [170, 92],
+      ].forEach(([x, y], i) => parts.push(<path key={`crumb${i}`} d={blob(r, x, y, 7, 6, 0.5)} fill="#2a2320" />));
+    const top = recipe.items.find(([fid]) => ["berries", "mango", "pb-powder"].includes(fid));
+    if (top) parts.push(<g key="top">{food(top[0] === "pb-powder" ? "drizzle" : KIND[top[0]], 170, 98, 40, r, "t")}</g>);
+    if (ids.includes("cocoa") || ids.includes("cold-brew")) parts.push(<g key="dr">{food("drizzle", 168, 118, 46, r, "d")}</g>);
+  } else if (recipe.cat === "shake") {
     const ids = recipe.items.map(([fid]) => fid);
     const col = SHAKE_COLOR.find(([fid]) => ids.includes(fid))?.[1] ?? "#efe3cf";
     const fruit = kinds.find(([, k]) => ["berries", "cherries", "banana", "orange", "pineapple", "apple", "greens"].includes(k));

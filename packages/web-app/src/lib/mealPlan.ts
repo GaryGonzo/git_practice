@@ -280,6 +280,7 @@ export const FOODS: Food[] = [
   f("maple-syrup", "Maple syrup", "carb", "tbsp", 1, 0.5, 0, 13, 0, {
     section: "pantry",
   }),
+  f("fairlife-milk", "Fairlife fat-free milk", "carb", "cup", 1, 0.25, 13, 6, 0, { units: "cups", note: "ultra-filtered", section: "dairy", buy: { per: 1 / 6.5, unit: "bottles (52 oz)", round: 1 } }),
   f("skim-milk", "Skim milk", "carb", "cup", 1, 0.25, 8, 12, 0, { units: "cups", section: "dairy", buy: { per: 1 / 16, unit: "gallons", round: 1 } }),
   f("black-beans", "Black beans", "carb", "cup", 0.5, 0.25, 7, 20, 0.5, { units: "cups", section: "pantry", buy: { per: 1 / 1.5, unit: "cans", round: 1 } }),
   f("popcorn", "Popcorn, air-popped", "carb", "cup", 3, 1, 1, 6, 0.3, { units: "cups", section: "pantry", buy: { per: 1 / 30, unit: "bags of kernels", round: 1 } }),
@@ -379,6 +380,8 @@ export const FOODS: Food[] = [
   f("hummus", "Hummus", "extra", "tbsp", 2, 1, 2, 4, 3, { section: "dairy", buy: { per: 1 / 16, unit: "tubs", round: 1 } }),
   f("crushed-tomatoes", "Crushed tomatoes", "extra", "cup", 0.5, 0.25, 2, 9, 0, { units: "cups", section: "pantry", buy: { per: 1 / 3.5, unit: "28 oz cans", round: 1 } }),
   f("carrots", "Baby carrots", "extra", "cup", 1, 0.5, 1, 12, 0, { units: "cups", section: "produce", buy: { per: 1 / 6, unit: "bags", round: 1 } }),
+  f("pudding-mix", "Sugar-free pudding mix", "extra", "tbsp", 1, 1, 0, 6, 0, { note: "Jell-O style, any flavor", section: "pantry", buy: { per: 1 / 4, unit: "boxes", round: 1 } }),
+  f("oreo", "Oreo cookie", "extra", "cookie", 1, 1, 0.5, 8, 2, { units: "cookies", section: "pantry", buy: { per: 1 / 30, unit: "packs", round: 1 } }),
   f("cucumber", "Cucumber", "extra", "cup", 1, 0.5, 1, 4, 0, {
     units: "cups",
     note: "sliced",

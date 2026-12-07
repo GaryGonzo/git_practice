@@ -17,7 +17,7 @@ import { formatAmount, type FoodMap, type Meal, type MealSlot } from "../../lib/
 import { CAT_TITLE, METHOD_LABEL, RECIPES, recipeMacros, recipeMeal, type Recipe, type RecipeCat } from "../../lib/recipes";
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const CATS: RecipeCat[] = ["breakfast", "lunch", "dinner", "snack", "shake"];
+const CATS: RecipeCat[] = ["breakfast", "lunch", "dinner", "snack", "shake", "creami"];
 type Filter = "all" | "favorites" | "quick" | "slow-cooker" | "sheet-pan";
 const FILTERS: [Filter, string][] = [
   ["all", "All"],
@@ -148,7 +148,7 @@ export function RecipesTab({
               onClick={() => setCat(c)}
               className={`font-label min-h-10 flex-none rounded-full px-4 text-sm font-bold ${cat === c ? "bg-brand text-white" : "bg-white text-neutral-700 ring-1 ring-black/[0.08]"}`}
             >
-              {c === "shake" ? "Shakes" : CAT_TITLE[c]}
+              {c === "shake" ? "Shakes" : c === "creami" ? "Creami" : CAT_TITLE[c]}
             </button>
           ))}
         </div>
