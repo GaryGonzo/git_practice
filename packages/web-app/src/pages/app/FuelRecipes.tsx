@@ -191,6 +191,9 @@ export function RecipesTab({
                       <StarIcon on className="h-4 w-4" />
                     </span>
                   )}
+                  {x.own && (
+                    <span className="font-label bg-gold text-brand-dark absolute top-1.5 left-1.5 rounded-full px-2 py-0.5 text-[0.7rem] font-bold">Yours</span>
+                  )}
                   {(x.method === "slow-cooker" || x.method === "sheet-pan") && (
                     <span className="font-label bg-brand-dark/85 absolute bottom-1.5 left-1.5 rounded-full px-2 py-0.5 text-[0.7rem] font-bold text-white">
                       {METHOD_LABEL[x.method]}
@@ -328,6 +331,7 @@ function RecipeSheet({
 
           <div className="px-4 pt-4">
             <p className="font-label text-sm font-semibold text-neutral-500">
+              {recipe.own ? "Your recipe · " : ""}
               {CAT_TITLE[recipe.cat]} · {METHOD_LABEL[recipe.method]}
             </p>
             <h2 className="font-display mt-0.5 text-[2.1rem] leading-[0.95]">{recipe.title}</h2>
