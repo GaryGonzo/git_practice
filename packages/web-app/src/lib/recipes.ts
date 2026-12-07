@@ -32,6 +32,8 @@ export interface Recipe {
   pantry: string[];
   steps: string[];
   tip?: string;
+  /** One of the player's own meals, added from a photo of what they made. */
+  own?: boolean;
 }
 
 export const CAT_TITLE: Record<RecipeCat, string> = {
@@ -288,6 +290,35 @@ export const RECIPES: Recipe[] = [
   },
 
   // ============================= Lunch =============================
+  {
+    id: "gary-lunch-beef-bowl",
+    title: "Lunch beef bowl",
+    cat: "lunch",
+    minutes: 20,
+    method: "stovetop",
+    serves: 4,
+    own: true,
+    blurb: "Your go-to. Taco-seasoned 93/7 beef over rice and crisp lettuce, loaded with pico, red onion, pepperoncini, cheddar and a big swirl of Greek yogurt.",
+    items: [
+      ["ground-beef-93", 5],
+      ["white-rice", 0.75],
+      ["salad-greens", 2],
+      ["pico", 0.5],
+      ["red-onion", 0.25],
+      ["pepperoncini", 0.25],
+      ["cheddar", 0.5],
+      ["greek-yogurt-nonfat", 0.25],
+      ["hot-sauce", 2],
+    ],
+    pantry: ["Taco seasoning: chili powder, cumin, garlic, onion, oregano, salt", "Iceberg or romaine for the lettuce"],
+    steps: [
+      "Brown the beef with taco seasoning and a splash of water, about 8 minutes. Batch 1¼ lb for four lunches.",
+      "Warm the rice. Chop the lettuce and dice the red onion.",
+      "Build the bowl: lettuce on one side, rice on the other, beef in the middle.",
+      "Top with cheddar, pico, red onion and pepperoncini, then a big swirl of Greek yogurt and hot sauce over everything.",
+    ],
+    tip: "Nonfat Greek yogurt stands in for sour cream: same tang, about 6 g more protein and almost no fat.",
+  },
   {
     id: "chicken-rice-broccoli",
     title: "Chicken, rice & broccoli (meal prep)",

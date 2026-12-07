@@ -357,6 +357,8 @@ export const FOODS: Food[] = [
     units: "cups",
     section: "produce",
   }),
+  f("red-onion", "Red onion, diced", "extra", "cup", 0.25, 0.25, 0.5, 4, 0, { units: "cups", section: "produce", buy: { per: 1, unit: "onions", round: 1 } }),
+  f("pepperoncini", "Pepperoncini", "extra", "cup", 0.25, 0.25, 0, 2, 0, { units: "cups", section: "pantry", buy: { per: 1 / 3, unit: "jars", round: 1 } }),
   f("pickles", "Pickles", "extra", "spear", 2, 1, 0, 2, 0, {
     units: "spears",
     section: "pantry",

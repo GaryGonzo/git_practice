@@ -8,7 +8,7 @@ const RANGE = { breakfast: [300, 500], lunch: [300, 520], dinner: [300, 520], sn
 
 test("ten recipes in each main section, five Creami pints", () => {
   for (const cat of ["breakfast", "lunch", "dinner", "snack", "shake"] as const) {
-    assert.equal(RECIPES.filter((r) => r.cat === cat).length, 10, cat);
+    assert.equal(RECIPES.filter((r) => r.cat === cat && !r.own).length, 10, cat);
   }
   assert.equal(RECIPES.filter((r) => r.cat === "creami").length, 5);
   assert.equal(new Set(RECIPES.map((r) => r.id)).size, RECIPES.length, "ids are unique");
@@ -22,7 +22,8 @@ test("servings land in their calorie range and fit 40/40/20", () => {
   for (const r of RECIPES) {
     const m = recipeMacros(r, foods);
     const [lo, hi] = RANGE[r.cat];
-    assert.ok(m.calories >= lo && m.calories <= hi, `${r.id}: ${m.calories} cal`);
+    // The player's own recipes keep their real portions.
+    if (!r.own) assert.ok(m.calories >= lo && m.calories <= hi, `${r.id}: ${m.calories} cal`);
     assert.ok((m.fat * 9) / m.calories <= 0.33, `${r.id}: fat ${Math.round(((m.fat * 9) / m.calories) * 100)}%`);
     assert.ok((m.protein * 4) / m.calories >= 0.25, `${r.id}: protein ${Math.round(((m.protein * 4) / m.calories) * 100)}%`);
   }
