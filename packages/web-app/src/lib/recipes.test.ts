@@ -4,12 +4,13 @@ import { foodMap } from "./mealPlan";
 import { RECIPES, recipeMacros, recipeMeal } from "./recipes";
 
 const foods = foodMap();
-const RANGE = { breakfast: [300, 500], lunch: [300, 520], dinner: [300, 520], snack: [130, 300], shake: [230, 420] } as const;
+const RANGE = { breakfast: [300, 500], lunch: [300, 520], dinner: [300, 520], snack: [130, 300], shake: [230, 420], creami: [200, 420] } as const;
 
-test("ten recipes in each section", () => {
+test("ten recipes in each main section, five Creami pints", () => {
   for (const cat of ["breakfast", "lunch", "dinner", "snack", "shake"] as const) {
     assert.equal(RECIPES.filter((r) => r.cat === cat).length, 10, cat);
   }
+  assert.equal(RECIPES.filter((r) => r.cat === "creami").length, 5);
   assert.equal(new Set(RECIPES.map((r) => r.id)).size, RECIPES.length, "ids are unique");
 });
 

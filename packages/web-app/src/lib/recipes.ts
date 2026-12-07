@@ -13,8 +13,8 @@
 
 import { foodMap, itemMacros, sumMacros, type FoodMap, type Macros, type Meal, type MealItem } from "./mealPlan";
 
-export type RecipeCat = "breakfast" | "lunch" | "dinner" | "snack" | "shake";
-export type Method = "stovetop" | "sheet-pan" | "slow-cooker" | "oven" | "no-cook" | "blender" | "microwave" | "air-fryer";
+export type RecipeCat = "breakfast" | "lunch" | "dinner" | "snack" | "shake" | "creami";
+export type Method = "stovetop" | "sheet-pan" | "slow-cooker" | "oven" | "no-cook" | "blender" | "microwave" | "air-fryer" | "creami";
 
 export interface Recipe {
   id: string;
@@ -40,6 +40,7 @@ export const CAT_TITLE: Record<RecipeCat, string> = {
   dinner: "Dinner",
   snack: "Snacks",
   shake: "Shakes & smoothies",
+  creami: "Ninja Creami",
 };
 
 export const METHOD_LABEL: Record<Method, string> = {
@@ -51,6 +52,7 @@ export const METHOD_LABEL: Record<Method, string> = {
   blender: "Blender",
   microwave: "Microwave",
   "air-fryer": "Air fryer",
+  creami: "Ninja Creami",
 };
 
 export const RECIPES: Recipe[] = [
@@ -259,10 +261,7 @@ export const RECIPES: Recipe[] = [
       ["honey", 0.5],
     ],
     pantry: ["Cinnamon", "Pinch of flaky salt"],
-    steps: [
-      "Spoon the cottage cheese into a bowl.",
-      "Top with pineapple, raw or toasted oats, a drizzle of honey and cinnamon.",
-    ],
+    steps: ["Spoon the cottage cheese into a bowl.", "Top with pineapple, raw or toasted oats, a drizzle of honey and cinnamon."],
   },
   {
     id: "steak-egg-hash",
@@ -878,10 +877,7 @@ export const RECIPES: Recipe[] = [
       ["string-cheese", 2],
     ],
     pantry: ["Salt, garlic powder or chili-lime seasoning", "Cooking spray"],
-    steps: [
-      "Air-pop the kernels, or pop in a paper bag in the microwave 2-3 minutes.",
-      "Mist with spray, season, toss. String cheese on the side.",
-    ],
+    steps: ["Air-pop the kernels, or pop in a paper bag in the microwave 2-3 minutes.", "Mist with spray, season, toss. String cheese on the side."],
   },
   {
     id: "turkey-hummus-rollups",
@@ -1113,6 +1109,130 @@ export const RECIPES: Recipe[] = [
     ],
     pantry: ["Vanilla", "Orange zest", "Ice"],
     steps: ["Peel the orange and blend everything with ice and a little zest."],
+  },
+
+  // ========================= Ninja Creami ==========================
+  {
+    id: "creami-choc-pb",
+    title: "Chocolate peanut butter protein ice cream",
+    cat: "creami",
+    minutes: 5,
+    waitNote: "24 hr freeze, then a 2 min spin",
+    method: "creami",
+    serves: 1,
+    blurb: "Rich, fudgy and the whole pint is yours. Tastes like a Reese's.",
+    items: [
+      ["fairlife-milk", 1.5],
+      ["whey", 1],
+      ["pb-powder", 2],
+      ["cocoa", 1],
+      ["pudding-mix", 1],
+    ],
+    pantry: ["Chocolate whey works best", "Pinch of salt", "Sweetener to taste (optional)"],
+    steps: [
+      "Blend or whisk the milk, whey, powdered PB, cocoa, pudding mix and salt until smooth. Let it sit 5 minutes so the foam settles.",
+      "Pour into the Creami pint up to the max fill line. Lid on and freeze level for 24 hours.",
+      "Run it on Lite Ice Cream.",
+      "If it comes out powdery, add 1-2 tbsp milk and Re-spin. Repeat once if needed.",
+    ],
+    tip: "Sugar-free pudding mix is what makes Creami pints creamy instead of icy.",
+  },
+  {
+    id: "creami-cookies-cream",
+    title: "Cookies & cream protein ice cream",
+    cat: "creami",
+    minutes: 5,
+    waitNote: "24 hr freeze, then a 2 min spin",
+    method: "creami",
+    serves: 1,
+    blurb: "Vanilla protein base with a crushed Oreo spun in. Dessert that hits 30+ grams of protein.",
+    items: [
+      ["fairlife-milk", 1.5],
+      ["whey", 1],
+      ["pudding-mix", 1],
+      ["oreo", 1],
+    ],
+    pantry: ["Vanilla whey", "Vanilla extract", "Pinch of salt"],
+    steps: [
+      "Whisk the milk, vanilla whey, vanilla pudding mix, vanilla and salt until smooth.",
+      "Pour into the Creami pint up to the max fill line. Lid on and freeze level for 24 hours.",
+      "Run it on Lite Ice Cream.",
+      "If it comes out powdery, add 1-2 tbsp milk and Re-spin. Repeat once if needed.",
+      "Make a well down the middle, drop in the crushed Oreo and run Mix-In.",
+    ],
+    tip: "Add the cookie with Mix-In at the end, not before freezing, so it stays crunchy.",
+  },
+  {
+    id: "creami-strawberry-cheesecake",
+    title: "Strawberry cheesecake protein ice cream",
+    cat: "creami",
+    minutes: 5,
+    waitNote: "24 hr freeze, then a 2 min spin",
+    method: "creami",
+    serves: 1,
+    blurb: "Cottage cheese blends in silky and tastes like cheesecake. Real strawberries throughout.",
+    items: [
+      ["fairlife-milk", 1],
+      ["cottage-cheese-lowfat", 0.5],
+      ["whey", 1],
+      ["berries", 0.75],
+      ["pudding-mix", 1],
+    ],
+    pantry: ["Frozen strawberries for the berries", "Cheesecake or vanilla pudding mix", "Vanilla whey", "Crushed graham cracker on top (optional)"],
+    steps: [
+      "Blend the milk, cottage cheese, whey, strawberries and pudding mix until totally smooth, about 45 seconds.",
+      "Pour into the Creami pint up to the max fill line. Lid on and freeze level for 24 hours.",
+      "Run it on Lite Ice Cream.",
+      "If it comes out powdery, add 1-2 tbsp milk and Re-spin. Repeat once if needed.",
+    ],
+  },
+  {
+    id: "creami-mocha",
+    title: "Mocha protein ice cream",
+    cat: "creami",
+    minutes: 5,
+    waitNote: "24 hr freeze, then a 2 min spin",
+    method: "creami",
+    serves: 1,
+    blurb: "Coffee-shop mocha as a pint of ice cream. Great after dinner if you're not caffeine-sensitive (use decaf if you are).",
+    items: [
+      ["fairlife-milk", 1],
+      ["cold-brew", 0.5],
+      ["whey", 1],
+      ["cocoa", 1],
+      ["pudding-mix", 1],
+    ],
+    pantry: ["Chocolate or coffee whey", "Instant espresso powder for a stronger hit (optional)", "Pinch of salt"],
+    steps: [
+      "Whisk the milk, cold brew, whey, cocoa and pudding mix until smooth.",
+      "Pour into the Creami pint up to the max fill line. Lid on and freeze level for 24 hours.",
+      "Run it on Lite Ice Cream.",
+      "If it comes out powdery, add 1-2 tbsp milk and Re-spin. Repeat once if needed.",
+    ],
+  },
+  {
+    id: "creami-mango-lassi",
+    title: "Mango lassi protein sorbet",
+    cat: "creami",
+    minutes: 5,
+    waitNote: "24 hr freeze, then a 2 min spin",
+    method: "creami",
+    serves: 1,
+    blurb: "Bright and tangy, more sorbet than ice cream. Mango, Greek yogurt and a squeeze of lime.",
+    items: [
+      ["mango", 1.25],
+      ["greek-yogurt-nonfat", 0.5],
+      ["whey", 1],
+      ["almond-milk", 0.5],
+      ["honey", 0.25],
+    ],
+    pantry: ["Vanilla whey", "Squeeze of lime", "Pinch of cardamom (optional)"],
+    steps: [
+      "Blend the mango, yogurt, whey, almond milk, honey, lime and cardamom until smooth.",
+      "Pour into the Creami pint up to the max fill line. Lid on and freeze level for 24 hours.",
+      "Run it on Lite Ice Cream.",
+      "If it comes out powdery, add 1-2 tbsp milk and Re-spin. Repeat once if needed.",
+    ],
   },
 ];
 
