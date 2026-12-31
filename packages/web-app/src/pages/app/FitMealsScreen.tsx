@@ -53,10 +53,12 @@ import {
 import { IDEA_MAP, type Cuisine } from "../../lib/mealIdeas";
 import { METHOD_LABEL, RECIPE_MAP } from "../../lib/recipes";
 import { RecipesTab } from "./FuelRecipes";
+import { TrackTab } from "./FuelTrack";
 import { DEFAULT_ANSWERS, EATING_OUT, generateWeek, normalizeAnswers, suggestMeal, type Priority, type WeekAnswers } from "../../lib/mealWeek";
 import { ChevronLeft, ChevronRight, PageHeader } from "../../components/ui";
 
-// Golfable Fuel: Build your week.
+// Golfable Fuel: Track (daily log, week view, goal line -- FuelTrack.tsx)
+// and Build your week.
 // Plan: 7 days x 3 meals. "Plan a new week" asks a few questions and fills
 // the week from meal ideas; any meal can be swapped for another idea.
 // Each meal = proteins, carbs and fats (picked from dropdowns with All /
@@ -64,7 +66,7 @@ import { ChevronLeft, ChevronRight, PageHeader } from "../../components/ui";
 // "Balance" sets the portions to hit the meal's share of the daily targets.
 // Groceries and Sunday prep are worked out from the picks.
 
-type Tab = "plan" | "recipes" | "groceries" | "prep";
+type Tab = "track" | "plan" | "recipes" | "groceries" | "prep";
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 interface WeekState {
@@ -1126,7 +1128,7 @@ export function FitMealsScreen() {
   const today = todayISO();
   const thisWeek = weekStart(today);
   const [start, setStart] = useState(thisWeek);
-  const [tab, setTab] = useState<Tab>("plan");
+  const [tab, setTab] = useState<Tab>("track");
   const [targets, setTargets] = useState<DailyTargets | null>(null);
   const [prefs, setPrefs] = useState<FitMealPrefs | null>(null);
   const [week, setWeek] = useState<WeekState | null>(null);
@@ -1296,52 +1298,12 @@ export function FitMealsScreen() {
 
   return (
     <div className="mx-auto max-w-md px-4 pb-28">
-      <PageHeader kicker="Golfable Fuel" title="Fuel" sub="Plan the week, swap what you don't love. Balance does the portions." />
+      <PageHeader kicker="Golfable Fuel" title="Fuel" sub="Log the day, plan the week, and watch the line head to 210." />
 
-      <div className="mt-4 flex items-center justify-between rounded-2xl bg-white px-2 py-2 ring-1 ring-black/[0.06]">
-        <button
-          type="button"
-          aria-label="Previous week"
-          onClick={() => setStart(addDaysISO(start, -7))}
-          className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 active:bg-neutral-100"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <div className="text-center">
-          <p className="font-label text-lg leading-tight font-bold">{weekLabel}</p>
-          <p className="font-body text-xs text-neutral-500">
-            {shortDate(start)} – {shortDate(addDaysISO(start, 6))}
-          </p>
-        </div>
-        <button
-          type="button"
-          aria-label="Next week"
-          onClick={() => setStart(addDaysISO(start, 7))}
-          className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 active:bg-neutral-100"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => setEditingTargets(true)}
-        className="bg-brand-dark mt-3 flex w-full items-center justify-between rounded-2xl px-4 py-3 text-left text-white"
-        aria-label="Edit daily targets"
-      >
-        <span>
-          <span className="font-label block text-sm font-semibold text-white/60">Daily targets</span>
-          <span className="font-display block text-2xl leading-none tracking-wide">
-            {t.protein}P · {t.carbs}C · {t.fat}F
-          </span>
-          <span className="font-body block text-xs text-white/60">{dailyCalories(t).toLocaleString()} calories</span>
-        </span>
-        <span className="font-label text-gold text-sm font-bold">Edit</span>
-      </button>
-
-      <div className="mt-3 grid grid-cols-4 gap-1 rounded-full bg-neutral-200/70 p-1" role="tablist">
+      <div className="mt-4 grid grid-cols-5 gap-1 rounded-full bg-neutral-200/70 p-1" role="tablist">
         {(
           [
+            ["track", "Track"],
             ["plan", "Plan"],
             ["recipes", "Recipes"],
             ["groceries", "Groceries"],
@@ -1354,12 +1316,57 @@ export function FitMealsScreen() {
             role="tab"
             aria-selected={tab === k}
             onClick={() => setTab(k)}
-            className={`font-label rounded-full py-2 text-sm font-bold ${tab === k ? "text-brand bg-white shadow-sm" : "text-neutral-600"}`}
+            className={`font-label rounded-full py-2 text-[13px] font-bold ${tab === k ? "text-brand bg-white shadow-sm" : "text-neutral-600"}`}
           >
             {label}
           </button>
         ))}
       </div>
+
+      {tab !== "track" && (
+        <>
+          <div className="mt-3 flex items-center justify-between rounded-2xl bg-white px-2 py-2 ring-1 ring-black/[0.06]">
+            <button
+              type="button"
+              aria-label="Previous week"
+              onClick={() => setStart(addDaysISO(start, -7))}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 active:bg-neutral-100"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <div className="text-center">
+              <p className="font-label text-lg leading-tight font-bold">{weekLabel}</p>
+              <p className="font-body text-xs text-neutral-500">
+                {shortDate(start)} – {shortDate(addDaysISO(start, 6))}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Next week"
+              onClick={() => setStart(addDaysISO(start, 7))}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 active:bg-neutral-100"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setEditingTargets(true)}
+            className="bg-brand-dark mt-3 flex w-full items-center justify-between rounded-2xl px-4 py-3 text-left text-white"
+            aria-label="Edit daily targets"
+          >
+            <span>
+              <span className="font-label block text-sm font-semibold text-white/60">Daily targets</span>
+              <span className="font-display block text-2xl leading-none tracking-wide">
+                {t.protein}P · {t.carbs}C · {t.fat}F
+              </span>
+              <span className="font-body block text-xs text-white/60">{dailyCalories(t).toLocaleString()} calories</span>
+            </span>
+            <span className="font-label text-gold text-sm font-bold">Edit</span>
+          </button>
+        </>
+      )}
 
       {saveError && (
         <p className="font-body mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -1367,7 +1374,9 @@ export function FitMealsScreen() {
         </p>
       )}
 
-      {!week || !prefs ? (
+      {tab === "track" ? (
+        <TrackTab userId={userId} today={today} />
+      ) : !week || !prefs ? (
         <div className="mt-4 h-64 animate-pulse rounded-2xl bg-white ring-1 ring-black/[0.06]" />
       ) : tab === "plan" ? (
         <>
