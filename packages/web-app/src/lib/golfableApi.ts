@@ -2943,6 +2943,8 @@ export interface FitDailyLog {
   sleepHours: number | null;
   proteinHits: number;
   kitchenClosedBy: boolean | null;
+  // Drinks that day; null = not logged.
+  drinks: number | null;
 }
 
 function toFitDailyLog(row: {
@@ -2951,6 +2953,7 @@ function toFitDailyLog(row: {
   sleep_hours: number | string | null;
   protein_hits?: number | null;
   kitchen_closed_by?: boolean | null;
+  drinks?: number | null;
 }): FitDailyLog {
   return {
     logDate: row.log_date,
@@ -2958,13 +2961,14 @@ function toFitDailyLog(row: {
     sleepHours: row.sleep_hours === null ? null : Number(row.sleep_hours),
     proteinHits: row.protein_hits ?? 0,
     kitchenClosedBy: row.kitchen_closed_by ?? null,
+    drinks: row.drinks ?? null,
   };
 }
 
 export async function getFitDailyLogs(userId: string, startDate: string, endDate: string): Promise<FitDailyLog[]> {
   const { data } = await supabase
     .from("fit_daily_logs")
-    .select("log_date, water_oz, sleep_hours, protein_hits, kitchen_closed_by")
+    .select("log_date, water_oz, sleep_hours, protein_hits, kitchen_closed_by, drinks")
     .eq("user_id", userId)
     .gte("log_date", startDate)
     .lte("log_date", endDate)
@@ -2975,13 +2979,14 @@ export async function getFitDailyLogs(userId: string, startDate: string, endDate
 export async function saveFitDailyLog(
   userId: string,
   date: string,
-  updates: { waterOz?: number; sleepHours?: number | null; proteinHits?: number; kitchenClosedBy?: boolean | null }
+  updates: { waterOz?: number; sleepHours?: number | null; proteinHits?: number; kitchenClosedBy?: boolean | null; drinks?: number | null }
 ): Promise<void> {
   const payload: Record<string, unknown> = { user_id: userId, log_date: date, updated_at: new Date().toISOString() };
   if (updates.waterOz !== undefined) payload.water_oz = Math.max(0, Math.round(updates.waterOz));
   if (updates.sleepHours !== undefined) payload.sleep_hours = updates.sleepHours;
   if (updates.proteinHits !== undefined) payload.protein_hits = Math.min(8, Math.max(0, Math.round(updates.proteinHits)));
   if (updates.kitchenClosedBy !== undefined) payload.kitchen_closed_by = updates.kitchenClosedBy;
+  if (updates.drinks !== undefined) payload.drinks = updates.drinks === null ? null : Math.min(20, Math.max(0, Math.round(updates.drinks)));
   const { error } = await supabase.from("fit_daily_logs").upsert(payload, { onConflict: "user_id,log_date" });
   if (error) throw error;
 }
